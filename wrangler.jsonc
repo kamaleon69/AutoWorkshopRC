@@ -8,5 +8,11 @@
       "/api/*"
     ]
   },
-  "main": "worker.js"
+  "main": "worker.js",
+  "ai": {
+    "binding": "AI"
+  },
+  "vars": {
+    "RC_AI_FREE_ONLY": "disabled"
+  }
 }
