@@ -1,0 +1,156 @@
+# Catálogo de vehículos y motorizaciones
+
+Documentación técnica de la integración de `vehicle-makes-models` en AutoWorkshopRC.
+Datos auditados sobre el commit `ad1d976` (15-11-2026) del repositorio original.
+
+## 1. Fuente y licencia
+
+| | |
+|---|---|
+| Repositorio | https://github.com/gor3a/vehicle-makes-models |
+| Commit usado | `ad1d97654d7ac50b393bfeafad3b8b21f5f15657` (fijado en `catalog/index.json`) |
+| Origen declarado | autoevolution.com; las marcas egipcias Speranza y El Nasr son de elaboración propia del autor |
+| Licencia de los datos | **ODbL 1.0** (`LICENSE-DATA`); el código del repositorio es MIT |
+| Obligaciones | Atribuir a "vehicle-makes-models" y a autoevolution.com con enlace; indicar cambios; **share-alike**: toda base derivada que se use públicamente debe ofrecerse también bajo ODbL |
+
+Cómo se cumple en la app:
+
+- Los datos de motorización **no se copian** al repositorio: la app descarga el fichero de cada marca desde el repositorio original, en el commit fijado.
+- `catalog/index.json` (lista de marcas con recuentos) es una derivación. Se publica bajo ODbL 1.0 y lo indica en su campo `source.attribution`.
+- La atribución con enlaces aparece bajo el selector y en cada ficha, junto con la versión (`ad1d976`).
+- El repositorio original no documenta los prefijos `rdw/`, `eea/` y `fueleconomy/` (ver §3). Probablemente corresponden al registro neerlandés RDW, a la Agencia Europea de Medio Ambiente y a fueleconomy.gov, pero no está verificado. La ficha los muestra como "marca de procedencia" sin afirmar su origen.
+
+Antes de redistribuir datos modificados, revisa el texto legal completo: https://opendatacommons.org/licenses/odbl/1-0/
+
+## 2. Esquema real
+
+`all.json` (82 MB, 216 grupos) es un array de `{group, makes:[…]}`. Cada fichero por marca (`data/json/<slug>.json`) tiene la misma forma con un solo grupo. No hay grupos con más de una marca ni nombres de marca duplicados.
+
+Totales: **216 marcas · 3.640 modelos · 8.102 generaciones · 31.520 motores.**
+
+| Nivel | Campo | Tipo | Nulos | Notas |
+|---|---|---|---|---|
+| Marca | `name` | string | 0 | |
+| | `country` | string | 188 ausentes | Solo 28 marcas lo traen |
+| Modelo | `name` | string | 0 | Algunos repiten la marca: "MERCEDES BENZ Vito", "CITROEN C5 Crosstourer" |
+| | `yearStart` / `yearEnd` | int \| null | 408 / 1.961 | |
+| Generación | `name` | string | 0 | Formato "Golf 3 Doors (1991)". **No hay Mk/I/II/III** salvo nombres literales de Austin |
+| | `yearStart` / `yearEnd` | int \| null | 282 / 1.943 | `yearEnd` nulo = en producción o desconocido |
+| | `bodyType` | string \| null | 7.691 | Valores mezclados, varios en neerlandés ("Niet geregistreerd", "stationwagen") |
+| | `engines` | array | — | 383 generaciones sin motores |
+| Motor | `label` | string | 0 | "1.9L TDI 5MT FWD (90 HP)" |
+| | `fuelType` | string \| null | 693 | 21 valores ("Gasoline", "Petrol", "Mild Hybrid Diesel"…) |
+| | `displacementCc` | int \| float \| null | 1.472 | 4 valores decimales (4999.7) |
+| | `cylinders` | int \| null | 1.827 | La disposición (V6, L4) solo está en `specs` |
+| | `powerHp` | int \| float \| null | 865 | **Unidad no homogénea** (ver §3) |
+| | `torqueNm` | int \| null | 2.234 | Par máximo del motor |
+| | `transmission`, `drivetrain` | string \| null | 1.469 / 1.160 | 679 variantes de texto de caja |
+| | prestaciones, consumo, medidas, peso | number \| null | — | `zeroToHundredKmhS`, `topSpeedKmh`, `fuelEconomyCombinedL100`, `lengthMm`… |
+| | `specs` | object | — | 79 claves distintas, "SECCIÓN / Campo" con unidades en el valor |
+
+## 3. Limitaciones encontradas
+
+**Códigos de motor y válvulas: cobertura 0 %.** Ningún motor de los 31.520 tiene código de motor ni número de válvulas, ni en campos ni en `specs`. La ficha muestra "no consta en la fuente". El usuario puede añadir el código a mano y queda marcado como aportado por él.
+
+**`powerHp` mezcla unidades.** En los motores con kW originales en `specs`, la relación hp/kW es ≈1,341 (hp mecánico) en 22.238 casos y ≈1,360 (CV métrico) en 8.303. A veces la etiqueta contradice el campo: el Golf 1.6 de 1991 dice "(100 HP)" en `label`, pero `powerHp` y `specs` dan 101 HP para 74 kW (99,2 hp mecánicos o 100,6 CV). Por eso:
+
+| Caso | Motores | Tratamiento |
+|---|---|---|
+| kW originales en `specs` | 30.323 | CV = kW × 1,35962, indicado como calculado. Se muestran también los hp/bhp originales |
+| kW explícitos solo en la etiqueta ("125 kW Electric") | 273 | Igual, citando la etiqueta |
+| `powerHp` sin kW | 66 | Se muestra la cifra sin convertir, con la advertencia de unidad no verificada |
+| Sin potencia | 858 | "no consta en la fuente" |
+
+**Generaciones.** El dataset no numera generaciones. "Golf III" o "Golf Mk3" no tienen equivalencia, y "3 Doors" no es una tercera generación. El buscador avisa cuando la denominación pedida no existe y deja elegir por años. **No se asigna numeración por orden cronológico**, porque las generaciones de facelift ("Golf 5 Doors" 2007, 2008 y 2010) la falsearían.
+
+**Duplicados.** Hay 779 generaciones con nombre repetido dentro del mismo modelo (p. ej. tres "Golf GTI / GTD / GTE (2024)", una por versión) y 171 generaciones con etiquetas de motor repetidas. Todas se conservan con sufijo "variante n/N" y los campos que las distinguen.
+
+**Otros.**
+- El dataset no clasifica por tipo de vehículo: incluye cuadriciclos (Aixam), ATV (Polaris) y algunos comerciales ligeros (Caddy, Transporter Kombi, Transit Custom).
+- Hay 985 motores con prefijos de procedencia no documentados: `rdw/` en 668, `eea/` en 298 y `fueleconomy/` en 19.
+- Algunos nombres de Austin escriben "MK 11" y "MK 111", probablemente por "MK II" y "MK III". Se respetan tal cual.
+
+## 4. Arquitectura
+
+```
+catalog/index.json        índice de marcas (38 KB), commit fijado, atribución   ← en el repo
+rc-catalog.js             lógica pura (normalización, índices, unidades, ficha, identidad, consultas)
+index.html                interfaz: selector en cascada, caché, ficha, VIN, garaje, RC DeepSearch
+public/                   copia sincronizada de los tres ficheros anteriores (Worker)
+```
+
+Flujo de carga:
+
+1. Al abrir la app se descarga `catalog/index.json` y se guarda en IndexedDB. Sin red, se usa la copia guardada.
+2. Al elegir una marca se descarga solo su fichero (de 0,2 KB a 6,7 MB; Volkswagen pesa 4,7 MB). Primero desde `raw.githubusercontent.com/…/<commit>/…` y, si falla, desde el espejo jsDelivr del mismo commit. Se guarda en IndexedDB con la clave `<commit>/<fichero>`.
+3. `RCCatalog.buildMakeIndex` construye las etiquetas y los tokens de búsqueda una vez por marca. Cada pulsación recorre solo las generaciones de esa marca (284 en Volkswagen).
+4. **Versionado.** Si `index.json` trae otro commit, las claves de commits anteriores se borran de IndexedDB y las marcas se vuelven a descargar al usarlas.
+5. **Errores.** Si falla la descarga de una marca aparece "Reintentar carga del catálogo" y se puede seguir escribiendo modelo y motor a mano. La interfaz no se bloquea en ningún momento, porque todo es asíncrono.
+
+**Actualizar el dataset:**
+
+```bash
+git clone https://github.com/gor3a/vehicle-makes-models.git /tmp/vmm
+node scripts/build-catalog-index.mjs /tmp/vmm   # regenera catalog/index.json con el nuevo commit
+node scripts/sync-public.mjs                    # copia a public/
+```
+
+No hay servicios de pago ni dependencia obligatoria de Cloudflare. El catálogo funciona igual en GitHub Pages que en el Worker.
+
+## 5. Selector
+
+| Campo | Comportamiento |
+|---|---|
+| Tipo | Turismo y Furgoneta usan el catálogo abierto. Motocicleta, Camión y Otro usan las listas locales y NHTSA vPIC (sin motorizaciones) |
+| Marca | Sugerencias al pulsar, búsqueda por primeras letras, sin acentos y con alias (Mercedes → Mercedes-Benz, VW → Volkswagen). También incluye marcas locales y de vPIC, rotuladas "sin motorizaciones" |
+| Modelo y generación | Un solo campo "Golf · Golf 3 Doors (1991)" con años y número de motores. Admite búsqueda por modelo, generación, año ("golf 1995") y Mk/romanos cuando el dataset los usa |
+| Año (opcional) | Limitado a los años de la generación (todos si no constan). **No filtra motores**: la fuente no da años por motor. Avisa si queda fuera del intervalo |
+| Motorización | Todas las variantes de la generación: "1.9L TDI · 1896 cm³ · 90 CV / 66 kW · diésel" |
+| VIN | Desplegable opcional. Aplica marca y, si coincide una sola generación por modelo y año, la generación. El motor de vPIC se muestra pero **no rellena** la motorización |
+
+Al cambiar marca o modelo se limpian los campos que dependen de ellos. Todos los campos aceptan entrada manual ("Usar «…» (dato aportado por el usuario)"), y esos datos quedan marcados en la identidad y en la ficha. Se puede navegar con el teclado (↑ ↓ Intro Esc).
+
+## 6. RC DeepSearch
+
+`rcVehicleIdentity()` devuelve, además de `text` y `engineTerms` (compatibles con el código existente):
+
+- `structured`: marca, modelo, generación, año o intervalo, combustible, cilindrada, kW, CV, `engineCodes` y qué campos aportó el usuario.
+- `queries`: consultas alternativas en inglés, español, alemán, francés e italiano. Cada una usa un subconjunto distinto: vehículo + años, cilindrada + combustible, código de motor (solo si consta) y potencia en kW. La variante web excluye reseñas y anuncios.
+
+`rcEngineCodes` usa ahora solo códigos explícitos. Antes deducía "códigos" de cualquier sigla en mayúsculas del texto del motor; eso hacía pasar TFSI o JTD por códigos de motor. `RCCatalog.documentMatch` distingue entre coincidencia de vehículo y código de motor coincidente, y nunca declara compatibilidad sin código.
+
+## 7. Buscador de manuales
+
+Probado contra los servicios reales desde la web publicada el 10-12-2026 con seis vehículos: Golf III, Clio III, BMW Serie 3 E46, Ibiza 6L, Corolla E12 y Focus CC/206 CC (sin resultados en archive.org).
+
+| Problema observado | Corrección |
+|---|---|
+| Pasaban el Golf I (1974–1984), una página del Vento, subastas y carritos de tienda: el filtro se aplicaba sobre las 24.000 primeras letras de la página, menús incluidos | `RCCatalog.classifyDocument` decide con **título y URL**: exige el modelo, descarta anuncios y subastas, compara los años o intervalos con los de la generación (sin tolerancia en intervalos; ±1 en años sueltos) y marca las tiendas y muros de pago |
+| El Haynes del Clio 2001–2005 aparecía para el Clio 2006–2009 | Los intervalos ya no tienen tolerancia. Un solo año en común se etiqueta "parcial" (p. ej. BMW E90 2005–2010 para un E46 2002–2005) |
+| El mismo manual aparecía dos veces (espejos manualzz/manualzilla) | Deduplicación por título normalizado entre todas las fuentes |
+| Resumen "2 manuales PDF" con 15 tarjetas | Resumen con el total real: PDF de archive.org, web de acceso libre y de pago |
+| Extractos con texto de menús y avisos de compra | Extracto limpio con las líneas que nombran el modelo; el texto completo queda en un desplegable |
+| loc.gov bloqueado siempre por CORS; Google Books en 429 | loc.gov retirado; Google Books se desactiva en la sesión tras un 429 o 403 |
+| Tras unas 15 búsquedas, Tavily (modo gratuito sin clave) responde 429, también a través del Worker, y la app lo mostraba como "Red/CORS" | Se detecta, se pausa la búsqueda web 5 minutos sin reintentar y el resumen lo dice. Archive.org y el resto de fuentes siguen funcionando |
+
+Orden de las tarjetas: PDF de la generación → web libre de la generación → documentos parciales o genéricos → tiendas de pago. Las búsquedas en archive.org bajan de 18 a 12 consultas.
+
+**Limitación conocida.** Sin denominaciones de generación ni códigos de chasis en el dataset, un título sin años como "Bentley BMW 3 Series (E36)" no se puede descartar para un E46. El filtro estricto que ya existía (`rcStrictMatch`) exige años coincidentes o código de motor, así que la mayoría de estos documentos no llega a mostrarse.
+
+## 8. Cambios respecto a la versión anterior
+
+- **Eliminada** la lista fija de 13 motores del "Golf III" con códigos (1Z, AHU, AAZ, ABF…) y sus años de 1996. No tenían fuente y se mostraban como opciones del catálogo. Siguen en el historial de git si se quieren recuperar como datos documentados.
+- **Eliminada** la numeración de generaciones por orden cronológico (`generationAliases`).
+- El `all.json` completo (82 MB) ya no se descarga al abrir la app: ahora se descarga una marca cada vez, con caché.
+- vPIC ya no añade sus marcas estadounidenses a la lista de turismos, salvo que falle el índice del catálogo.
+
+## 9. Pruebas
+
+```bash
+node --test tests/*.test.mjs                 # 26 pruebas unitarias con fixtures y resultados reales
+node tests/search-regression.mjs             # regresión existente de RC DeepSearch
+python3 tests/e2e_selector.py /tmp/vmm       # selector: 33 comprobaciones en Chromium (requiere playwright)
+python3 tests/e2e_manual_search.py /tmp/vmm  # buscador de manuales: 15 comprobaciones
+```
+
+Los fixtures de `tests/fixtures/` son extractos sin modificar del commit `ad1d976` (ODbL 1.0).

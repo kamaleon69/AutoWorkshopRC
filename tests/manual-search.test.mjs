@@ -1,0 +1,74 @@
+// Clasificación de resultados del buscador de manuales con títulos y URLs REALES
+// devueltos por Tavily y archive.org el 10-12-2026 desde la web publicada.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {createRequire} from 'node:module';
+
+const C = createRequire(import.meta.url)('../rc-catalog.js');
+const keep = (id, title, url, body = '') => C.classifyDocument({title, url, body}, id);
+const arch = s => 'https://archive.org/details/' + s;
+
+const golf = {brand: 'Volkswagen', model: 'Golf', yearRange: [1991, 1997]};
+const clio = {brand: 'Renault', model: 'Clio', yearRange: [2006, 2009]};
+const bmw = {brand: 'BMW', model: '3 Series', yearRange: [2002, 2005]};
+const ibiza = {brand: 'SEAT', model: 'Ibiza', yearRange: [2002, 2006]};
+const corolla = {brand: 'Toyota', model: 'Corolla', yearRange: [2002, 2004]};
+
+test('Golf III: descarta otra generación, otro modelo y anuncios', () => {
+  assert.match(keep(golf, 'Step by step workshop manual for car repair Volkswagen Golf 1, diesel 1974-1984', 'https://www.vwmanual.ru/en/golf/1_d').reason, /otra generación/);
+  assert.match(keep(golf, 'Auto Reparaturanleitungen & Werkstatthandbücher - VW Ve', 'https://www.kfz-verlag.de/vento-1991-1998/c-109.html').reason, /modelo/);
+  assert.match(keep(golf, 'manual de taller y guía de tasaciones gt. volks - Compra venta en todocoleccion', 'https://www.todocoleccion.net/catalogos-coches-motos/x449168532').reason, /anuncio/);
+  const ok = keep(golf, 'Volkswagen 1995 Volkswagen Golf III GL Repair manual', arch('manualzz-id-1092253'));
+  assert.deepEqual([ok.keep, ok.access, ok.scope], [true, 'libre', 'generación']);
+});
+
+test('Golf III: tiendas y muros de pago se conservan marcados como de pago', () => {
+  assert.equal(keep(golf, '1991 VOLKSWAGEN Golf III 3 Doors OEM Service and Repair ...', 'https://factorymanuals.net/products/1991-volkswagen-golf-iii-3-doors-oem', 'Item added to your cart').access, 'pago');
+  assert.equal(keep(golf, '1995 Volkswagen Golf Mk3 Download Service & Repair Manual', 'https://www.emanuals.com/1995-volkswagen-golf-mk3-download.html', 'Upgrade to download, save, and use offline').access, 'pago');
+  assert.equal(keep(golf, 'Volkswagen Golf Mk3 5-door 1995 Service and Repair Manual', 'https://manualdetaller.com/en/products/manual-golf-mk3-1995').access, 'pago');
+  const free = keep(golf, 'Volkswagen Golf Workshop, Service & Repair Manuals – Free Haynes Alternative', 'https://workshop-manuals.com/volkswagen/golf');
+  assert.deepEqual([free.access, free.scope], ['libre', 'genérico']);
+  assert.ok(free.rank > keep(golf, 'Volkswagen 1995 Volkswagen Golf III GL Repair manual', arch('x')).rank, 'lo genérico va detrás');
+});
+
+test('Clio 2006–2009: el Haynes 2001–2005 es la generación anterior', () => {
+  assert.match(keep(clio, 'Renault Clio Petrol and Diesel Service and Repair Manual: 2001 to 2005 (Haynes Service and Repair Ma', arch('isbn_9781844257447')).reason, /2001–2005/);
+  assert.equal(keep(clio, 'Renault 2012 Clio User\'s Manual', arch('manualzilla-id-6987275')).keep, false);
+});
+
+test('BMW Serie 3 2002–2005: E36 y 2015 fuera; E90 2005–2010 solo parcial', () => {
+  assert.equal(keep(bmw, 'BMW E 36 3 Series Service Manual ( 1992 1998) EN', arch('bmw-e-36-3-series-service-manual-1992-1998-en')).keep, false);
+  assert.equal(keep(bmw, 'Car Service Manuals: bmw 2015-3_series', arch('car-service-manuals-bmw-2015-3_series')).keep, false);
+  assert.equal(keep(bmw, 'Chilton European service manual : Audi, BMW, Mercedes-Benz, MINI, Saab, Volkswagen, Volvo', arch('chiltoneuropeans0000unse')).keep, false);
+  const e90 = keep(bmw, 'BMW 3 Series ( E 90, E 91, E 92, E 93) Service Manual 2005 2010', arch('bmw-3-series-e-90-service-manual-2005-2010'));
+  assert.deepEqual([e90.keep, e90.scope], [true, 'parcial']);
+  assert.equal(keep(bmw, 'BMW 3 Series Service Manual', arch('manualzilla-id-6010938')).scope, 'genérico');
+});
+
+test('Ibiza 2002–2006: intervalos de dos cifras estilo Haynes', () => {
+  assert.equal(keep(ibiza, 'Seat Ibiza (02-08)', arch('seatibiza02080000unse')).scope, 'generación');
+  assert.equal(keep(ibiza, 'Seat Ibiza & Cordoba petrol and diesel : Oct 1993-1999 (L to V)', arch('seatibizacordoba0000rend')).keep, false);
+  assert.equal(keep(ibiza, 'Seat Ibiza (6J) 2008-> Installation Manual for Double DIN kit', arch('manualzilla-id-6875723')).keep, false);
+});
+
+test('Corolla 2002–2004: descarta manuales de 1968 a 1997', () => {
+  for (const t of ['Toyota Corolla, 1968-1983 shop manual', 'Toyota+ Corolla+ 1984+thru+ 1992+ Repair+ Manual',
+    "Chilton's Toyota Corolla 1988-97 repair manual", 'Toyota Corolla and Geo Prizm 1993 thru 1996 Automotive Repair Manual',
+    '1983 Toyota Corolla GTS Repair Manual']) assert.equal(keep(corolla, t, arch('x')).keep, false, t);
+  assert.equal(keep(corolla, 'Toyota Corolla owners workshop manual', arch('toyotacorollaown00hayn')).scope, 'genérico');
+});
+
+test('sin generación seleccionada no se filtra por años', () => {
+  assert.equal(keep({brand: 'Volkswagen', model: 'Golf'}, 'Volkswagen Golf 1, diesel 1974-1984 workshop manual', 'https://x.example/golf').keep, true);
+});
+
+test('documentKey agrupa el mismo manual de dos espejos', () => {
+  assert.equal(C.documentKey('Volkswagen 1995 Volkswagen Golf III GL Repair manual'), C.documentKey('Volkswagen 1995 Volkswagen Golf III GL Repair Manual PDF'));
+});
+
+test('cleanExcerpt quita menús, carrito y enlaces', () => {
+  const raw = 'Your free trial expires in: days\n[Skip to Content](#c)\nItem added to your cart\n![logo](data:image/svg+xml;base64,AAAA)\n## VW Golf 3 & Vento - 4 cyl Petrol & Diesel (Feb 1992 - Mar 1998) | Haynes Service and Repair Manual\nHaynes Repair Manual covering the [Volkswagen Golf 3](/golf3), Golf estate and Vento with step-by-step procedures.';
+  const x = C.cleanExcerpt(raw, golf);
+  assert.match(x, /^VW Golf 3 & Vento/);
+  assert.ok(!/trial|cart|Skip|data:|\]\(/.test(x), x);
+});
