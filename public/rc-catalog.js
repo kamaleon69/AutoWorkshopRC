@@ -121,13 +121,13 @@
         unitKnown: true, origin: `specs["${pick.key}"]`, raw: pick.p.raw,
       };
     }
-    const labelKw = String(e?.label || '').match(/(\d+(?:[.,]\d+)?)\s*kW\b/i);
+    const labelKw = e?.userProvided ? null : String(e?.label || '').match(/(\d+(?:[.,]\d+)?)\s*kW\b/i);
     if (labelKw) {
       const kw = Number(labelKw[1].replace(',', '.'));
       return {kw, cv: kw * KW_TO_CV, cvCalculated: true, hpSource: hpField, unitKnown: true,
         origin: 'label (kW explícitos)', raw: e.label, scope: null};
     }
-    if (hpField != null) {
+    if (hpField != null && !e?.userProvided) {
       return {kw: null, cv: null, hpSource: hpField, unitKnown: false, origin: 'powerHp', raw: null, scope: null,
         note: 'Unidad no indicada en la fuente (puede ser hp mecánico o CV); no se convierte.'};
     }
@@ -404,18 +404,28 @@
    * "no consta en la fuente" para los campos que el taller espera ver.
    * units: 'si' | 'imperial' (afecta solo a la presentación de cilindrada y par).
    */
-  function engineSheet(e, g, {units = 'si', makeName = '', source = null} = {}) {
+  function engineSheet(e, g, {units = 'si', makeName = '', source = null, extra = null} = {}) {
     const NA = 'no consta en la fuente';
     const rows = [];
     const add = (k, v, origin = null) => rows.push({k, v: v ?? NA, missing: v == null, origin});
     const p = powerInfo(e), t = torqueInfo(e), cc = displacementCc(e), code = engineCode(e), prov = provenance(e);
 
     add('Denominación', e.label, 'label');
-    add('Código de motor', code ? `${code.value}${code.origin === 'usuario' ? ' (aportado por el usuario, sin verificar)' : ''}` : null, code?.origin);
+    const wk = extra?.facts ? ` · Wikipedia (${extra.lang})` : '';
+    const codesWiki = !code && extra?.facts?.codes?.length
+      ? extra.facts.codes.map(c => c.code + (c.period && extra.facts.codes.length > 1 ? ` (${c.period})` : '')).join(' · ') + ' — según Wikipedia; confirmar en el motor'
+      : null;
+    add('Código de motor', code ? `${code.value}${code.origin === 'usuario' ? ' (aportado por el usuario, sin verificar)' : ''}` : codesWiki, code?.origin || (codesWiki ? 'Wikipedia' : null));
     add('Combustible', fuelEs(e.fuelType) ? `${fuelEs(e.fuelType)}${norm(fuelEs(e.fuelType)) !== norm(e.fuelType) ? ` (fuente: ${e.fuelType})` : ''}` : null, 'fuelType');
     add('Cilindrada', cc == null ? null : units === 'imperial' ? `${fmt(cc)} cm³ (${fmt(cc * CC_TO_IN3, 1)} in³)` : `${fmt(cc)} cm³`, 'displacementCc');
     add('Cilindros', cylindersText(e), 'cylinders');
-    add('Válvulas', valves(e), null);
+    const vpc = extra?.facts?.valvesPerCyl, cyl = num(e.cylinders);
+    const valvesWiki = !valves(e) && vpc && !Array.isArray(vpc) ? `${cyl ? cyl * vpc + ' (' : ''}${vpc} por cilindro${cyl ? ')' : ''}${wk}` : null;
+    add('Válvulas', valves(e) || valvesWiki, valvesWiki ? 'Wikipedia' : null);
+    const list = v => Array.isArray(v) ? v.join(' / ') : v;
+    for (const [k, label] of [['valvetrain', 'Distribución'], ['mixture', 'Alimentación'], ['aspiration', 'Sobrealimentación'], ['boreStroke', 'Diámetro × carrera'], ['compression', 'Relación de compresión']]) {
+      if (extra?.facts?.[k]) rows.push({k: label, v: list(extra.facts[k]) + wk, missing: false, origin: 'Wikipedia', lang: extra.lang});
+    }
     if (p?.unitKnown) {
       add(`Potencia${p.scope ? ` (${p.scope})` : ''}`, `${fmt(p.cv)} CV / ${fmt(p.kw, 1)} kW${p.rpm ? ` a ${p.rpm} rpm` : ''}`, p.origin);
       add('Potencia original', [`${fmt(p.kw, 1)} kW`, p.hpSource != null ? `${fmt(p.hpSource, 1)} hp` : null, p.bhpSource != null ? `${fmt(p.bhpSource, 1)} bhp` : null].filter(Boolean).join(' · ') + ' — CV calculados desde kW (×1,35962)', p.origin);
@@ -436,6 +446,7 @@
     if (e.drivetrain) add('Tracción', DRIVE_ES[e.drivetrain] || e.drivetrain, 'drivetrain');
 
     const sources = [];
+    if (extra?.facts) sources.push(`Wikipedia (${extra.lang}): «${extra.title}», CC BY-SA 4.0 — código, válvulas, distribución, alimentación, diámetro × carrera y compresión`);
     if (e.userProvided) sources.push('Dato aportado por el usuario (sin verificar)');
     else {
       if (prov.autoevolution) sources.push('autoevolution.com vía vehicle-makes-models (ODbL 1.0)');
@@ -450,8 +461,8 @@
       });
     const compact = [shortEngineName(e.label) || e.label, cc != null ? `${fmt(cc)} cm³` : null,
       p?.unitKnown ? `${fmt(p.cv)} CV / ${fmt(p.kw, 1)} kW` : null, fuelEs(e.fuelType)?.toLowerCase(),
-      code ? `código ${code.value}` : null].filter(Boolean).join(' · ');
-    return {compact, rows, specs, sources, commit: source?.commit || null, make: makeName};
+      code ? `código ${code.value}` : extra?.facts?.engineCodes?.length ? `código ${extra.facts.engineCodes.join('/')} (Wikipedia)` : null].filter(Boolean).join(' · ');
+    return {compact, rows, specs, sources, commit: source?.commit || null, make: makeName, wikiUrl: extra?.url || null};
   }
 
   // -------------------------------------------------------- identidad y DeepSearch
@@ -716,6 +727,164 @@
     return out;
   }
 
+  // ------------------------------------- datos complementarios de motor: Wikipedia
+
+  /** Nombre del modelo tal como lo usa Wikipedia en alemán ("3 Series" → "3er", "C-Class" → "C-Klasse"). */
+  function wikiModelName(model) {
+    return String(model || '').split('/')[0].trim()
+      .replace(/\b(\d)\s*Series\b/i, '$1er').replace(/-?Class\b/i, '-Klasse').replace(/\s+/g, ' ');
+  }
+
+  const WIKI_ROWS = [
+    ['codes', /^(motorkennbuchstaben?|motorcode|motorkennung|motorbezeichnung|engine code)/i],
+    ['period', /^(bauzeitraum|bauzeit|production)/i],
+    ['type', /^(motortyp|motorbauart|bauart|engine type)/i],
+    ['valves', /ventile|valves/i],
+    ['valvetrain', /^(ventilsteuerung|nockenwellenantrieb|valvetrain)/i],
+    ['mixture', /^(gemischaufbereitung|einspritzung|fuel system)/i],
+    ['aspiration', /^(motoraufladung|aufladung|aspiration)/i],
+    ['boreStroke', /^bohrung|^bore/i],
+    ['displacement', /^hubraum|^displacement/i],
+    ['compression', /^verdichtung|^compression/i],
+    ['power', /leistung|^power/i],
+    ['torque', /drehmoment|^torque/i],
+  ];
+  const cellText = c => {
+    if (c && typeof c.cloneNode === 'function') { c = c.cloneNode(true); for (const x of c.querySelectorAll('style, sup, .reference')) x.remove(); }
+    return String(c?.textContent || '').replace(/\[\d+\]|\[[a-z]\]|\(\d\)/gi, ' ').replace(/\s+/g, ' ').trim();
+  };
+  const deNum = s => Number(String(s).replace(/\.(?=\d{3}\b)/g, '').replace(',', '.'));
+
+  /** "09.1991–12.1997" → [1991.67, 1997.92]; "1991–1997"; "seit 2004" → [2004, ∞]. */
+  function parsePeriod(s) {
+    const t = String(s || '');
+    const ym = [...t.matchAll(/(?:(\d{1,2})\s*[./]\s*)?((?:19|20)\d{2})/g)].map(m => Number(m[2]) + (m[1] ? (Number(m[1]) - 1) / 12 : 0));
+    if (!ym.length) return null;
+    const open = /seit|since|desde|ab\b/i.test(t) || /[–-]\s*$/.test(t.trim());
+    return [ym[0], ym.length > 1 ? ym[ym.length - 1] + (/\d{1,2}\s*[./]\s*\d{4}\s*$/.test(t.trim()) ? 1 / 12 : 0.999) : open ? Infinity : ym[0] + 0.999];
+  }
+
+  /**
+   * Lee las tablas técnicas de un artículo de Wikipedia (formato alemán: una columna por
+   * motor, filas con etiqueta y celdas con colspan). Devuelve una entrada por columna con
+   * los valores tal como aparecen y los números extraídos. `doc` es un Document (DOMParser).
+   */
+  function parseWikiEngineTables(doc) {
+    const out = [];
+    for (const table of doc.querySelectorAll('table')) {
+      const rows = [...table.rows];
+      if (!rows.some(r => /^(motorkennbuchstaben?|motorcode|motorkennung|motorbezeichnung)/i.test(cellText(r.cells[0])))) continue;
+      const expand = r => {
+        const cells = [...r.cells].slice(1), vals = [];
+        for (const c of cells) for (let k = 0; k < (c.colSpan || 1); k++) vals.push(cellText(c));
+        return vals;
+      };
+      // Una tabla puede tener varias secciones; cada una empieza con una fila cuya primera celda está vacía.
+      const sections = [];
+      for (const r of rows) {
+        if (r.cells.length > 1 && !cellText(r.cells[0])) sections.push({header: expand(r), rows: []});
+        else if (sections.length) sections[sections.length - 1].rows.push(r);
+      }
+      if (!sections.length) sections.push({header: expand(rows[0]), rows: rows.slice(1)});
+      const cols = [];
+      for (const sec of sections) {
+        // El ancho lo marca la fila de nombres; una fila con otro ancho se ignora sin perder la sección.
+        const width = sec.header.length || Math.max(...sec.rows.map(r => expand(r).length));
+        const sc = Array.from({length: width}, (_, i) => ({name: sec.header[i] || ''}));
+        for (const r of sec.rows) {
+          const label = cellText(r.cells[0]);
+          if (!label || r.cells.length < 2) continue;
+          const key = WIKI_ROWS.find(([, re]) => re.test(label))?.[0];
+          if (!key) continue;
+          const vals = expand(r);
+          if (vals.length !== width) continue;
+          vals.forEach((v, i) => { if (v && v !== '–' && !/^k\.\s?a\.?$/i.test(v) && sc[i][key] == null) sc[i][key] = v; });
+        }
+        cols.push(...sc);
+      }
+      for (const c of cols) {
+        if (!c.codes) continue;
+        const e = {
+          name: c.name, codesRaw: c.codes,
+          codes: [...new Set(c.codes.split(/\s*[,;/]\s*|\s+(?=[A-Z])/).map(x => x.trim()).filter(x => /^[A-Z0-9][A-Z0-9 .\-]{1,11}$/.test(x) && /[A-Z]/.test(x)))],
+          period: parsePeriod(c.period), periodRaw: c.period || null,
+          type: c.type || null, valvesPerCyl: c.valves && /^\d+$/.test(c.valves) ? Number(c.valves) : null, valvesRaw: c.valves || null,
+          valvetrain: c.valvetrain || null, mixture: c.mixture || null, aspiration: c.aspiration && c.aspiration !== '–' ? c.aspiration : null,
+          boreStroke: c.boreStroke || null, compression: c.compression || null,
+          displacementCc: (m => m ? deNum(m[1]) : null)(String(c.displacement || '').match(/([\d.]+)\s*cm/)),
+          powerKw: (m => m ? deNum(m[1]) : null)(String(c.power || '').match(/([\d,]+)\s*kW/)),
+          powerRaw: c.power || null, torqueRaw: c.torque || null,
+          torqueNm: (m => m ? deNum(m[1]) : null)(String(c.torque || '').match(/([\d.]+)\s*Nm/)),
+        };
+        const fuelText = `${e.type || ''} ${e.name} ${e.mixture || ''}`;
+        e.fuel = /diesel|\bTDI\b|\bSDI\b|\bTD\b|\bD\b|dCi|HDi|CDTI|CRDi|JTD/i.test(fuelText) ? 'diésel'
+          : /otto|benzin|gasolina|\bTSI\b|\bFSI\b|\bGTI\b|vergaser|saugrohr/i.test(fuelText) ? 'gasolina' : null;
+        out.push(e);
+      }
+    }
+    return out;
+  }
+
+  /**
+   * Columnas de Wikipedia que corresponden al motor del catálogo: cilindrada ±15 cm³,
+   * potencia ±1,5 kW (o 2 %), combustible compatible y años que solapan con la generación
+   * (y con el año elegido, si lo hay). Sin cilindrada o potencia en el catálogo, no se asocia nada.
+   */
+  function matchWikiEngines(cols, engine, gen = null, year = null) {
+    const cc = displacementCc(engine), kw = powerInfo(engine)?.unitKnown ? powerInfo(engine).kw : null;
+    if (cc == null || kw == null) return [];
+    const fuel = norm(fuelEs(engine.fuelType) || '');
+    const want = /diesel|diésel/.test(fuel) ? 'diésel' : /gasolina/.test(fuel) ? 'gasolina' : null;
+    const found = cols.filter(c => {
+      if (c.displacementCc == null || c.powerKw == null) return false;
+      if (Math.abs(c.displacementCc - cc) > 15) return false;
+      if (Math.abs(c.powerKw - kw) > Math.max(1.5, kw * 0.02)) return false;
+      if (want && c.fuel && c.fuel !== want) return false;
+      if (c.period && gen?.yearStart != null) {
+        const gs = gen.yearStart, ge = (gen.yearEnd ?? new Date().getFullYear()) + 0.999;
+        if (c.period[1] < gs || c.period[0] > ge) return false;
+      }
+      if (c.period && year) {
+        const y = Number(year);
+        if (c.period[1] < y || c.period[0] >= y + 1) return false;
+      }
+      return true;
+    });
+    // Desempate por la sigla del nombre ("1.9L SDI" frente a "1,9 l D"), solo si deja alguna coincidencia.
+    const tags = searchTokens(shortEngineName(engine.label)).filter(t => /[a-z]/.test(t) && !/^\d*l$/.test(t));
+    if (tags.length) {
+      const named = found.filter(c => { const n = searchTokens(c.name); return tags.every(t => n.includes(t)); });
+      if (named.length) return named;
+    }
+    return found;
+  }
+
+  const DE_ES = [
+    [/Zahnriemen/gi, 'correa dentada'], [/Steuerkette|Kette/gi, 'cadena'], [/Wirbelkammer-?\s?einspritzung/gi, 'inyección indirecta (precámara)'],
+    [/Vorkammer-?\s?einspritzung/gi, 'inyección indirecta (precámara)'], [/Common-Rail-?\s?Einspritzung/gi, 'inyección common rail'],
+    [/Pumpe-Düse(-Einspritzung)?/gi, 'inyector-bomba'], [/Direkt-?\s?einspritzung/gi, 'inyección directa'],
+    [/Saugrohreinspritzung/gi, 'inyección multipunto'], [/Zentraleinspritzung/gi, 'inyección monopunto'], [/Vergaser/gi, 'carburador'],
+    [/Turbolader/gi, 'turbocompresor'], [/Ladeluftkühler/gi, 'intercooler'], [/Kompressor/gi, 'compresor volumétrico'],
+    [/Ottomotor/gi, 'gasolina'], [/Dieselmotor/gi, 'diésel'], [/Reihen/gi, 'en línea '],
+  ];
+  const toEs = v => typeof v === 'string' ? DE_ES.reduce((t, [re, es]) => t.replace(re, es), v).replace(/\s+/g, ' ').trim() : v;
+
+  /** Une las columnas coincidentes en datos para la ficha; lo que difiere entre ellas se lista por código. */
+  function wikiEngineFacts(matches) {
+    if (!matches.length) return null;
+    const same = k => { const v = [...new Set(matches.map(m => m[k]).filter(Boolean))]; return v.length === 1 ? v[0] : v.length ? v : null; };
+    return {
+      codes: matches.map(m => ({code: m.codes.join(', ') || m.codesRaw, period: m.periodRaw ? m.periodRaw.replace(/(\d{2})\.(\d{4})/g, '$1/$2') : null})),
+      engineCodes: [...new Set(matches.flatMap(m => m.codes))],
+      valvesPerCyl: same('valvesPerCyl'),
+      valvetrain: [same('valvetrain')].flat().filter(Boolean).map(toEs).join(' / ') || null,
+      mixture: [same('mixture')].flat().filter(Boolean).map(toEs).join(' / ') || null,
+      aspiration: [same('aspiration')].flat().filter(Boolean).map(toEs).join(' / ') || null,
+      boreStroke: same('boreStroke'), compression: same('compression'),
+      type: [same('type')].flat().filter(Boolean).map(toEs).join(' / ') || null,
+    };
+  }
+
   // --------------------------------------------------------------- entrada manual
 
   /** Motor introducido a mano. Solo guarda lo escrito; nada se infiere. */
@@ -731,5 +900,6 @@
     yearsText, generationCoversYear, searchGenerations, yearOptions, engineSummary, engineOptions,
     engineSheet, vehicleIdentity, deepSearchQueries, documentMatch, manualEngine,
     classifyDocument, documentKey, cleanExcerpt, isOwnModelDocument, readableText, brandNames, manualCompleteness, manualRank,
+    wikiModelName, parsePeriod, parseWikiEngineTables, matchWikiEngines, wikiEngineFacts,
   };
 });

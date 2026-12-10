@@ -97,6 +97,18 @@ node scripts/sync-public.mjs                    # copia a public/
 
 No hay servicios de pago ni dependencia obligatoria de Cloudflare. El catálogo funciona igual en GitHub Pages que en el Worker.
 
+## 4 bis. Datos complementarios de motor: Wikipedia (V2.67)
+
+El catálogo no trae códigos de motor ni válvulas. Al elegir un motor, la app busca el artículo de la generación en Wikipedia en alemán, que es la edición con tablas técnicas más completas, y lee esas tablas (`RCCatalog.parseWikiEngineTables`). Por cada motor obtiene: código ("Motorkennbuchstaben/Motorcode/Motorkennung"), periodo de fabricación, válvulas por cilindro, distribución, alimentación, sobrealimentación, diámetro × carrera y compresión.
+
+- **Asociación estricta** (`matchWikiEngines`). Exige cilindrada ±15 cm³, potencia ±1,5 kW, combustible compatible y periodo que solape con la generación; si hay año elegido, el periodo debe incluirlo. Si varias columnas coinciden, desempata por la sigla del nombre (D frente a SDI). Sin cilindrada o potencia en el catálogo, no se asocia nada.
+- **Artículo correcto.** Solo se acepta un artículo si su título nombra la marca o el modelo y si al menos una columna coincide con la generación. Así se descartan, por ejemplo, el Seat Cordoba para un Ibiza o el Clio II para un Clio III.
+- **Ficha.** Cada dato lleva su procedencia ("· Wikipedia (de)"), el código va marcado "según Wikipedia; confirmar en el motor", y la ficha incluye el enlace a la tabla y la licencia (CC BY-SA 4.0). Los términos alemanes se traducen (Zahnriemen → correa dentada, Direkteinspritzung → inyección directa…).
+- **RC DeepSearch.** Usa esos códigos cuando el usuario no ha escrito uno, con origen `wikipedia`.
+- **Caché.** 30 días en IndexedDB, por marca y generación.
+- **Cobertura comprobada** el 10-12-2026: VW Golf III (los 13 motores del catálogo), Audi A4 B6, Ford Focus, Opel Astra H, Renault Clio II, Toyota Corolla y BMW E46 M3. No la tienen, entre otros, Peugeot 206, Opel Astra G y BMW E36. Cuando no hay datos, la ficha lo dice.
+- **Wikipedia no es una fuente oficial:** los códigos son orientativos hasta comprobarlos en el motor o en la documentación del fabricante.
+
 ## 5. Selector
 
 | Campo | Comportamiento |
@@ -165,9 +177,9 @@ Orden de las tarjetas: PDF de la generación → web libre de la generación. La
 ## 9. Pruebas
 
 ```bash
-node --test tests/*.test.mjs                 # 30 pruebas unitarias con fixtures y resultados reales
+npm install && npm test                      # 38 pruebas unitarias (jsdom para el lector de Wikipedia) con fixtures y resultados reales
 node tests/search-regression.mjs             # regresión existente de RC DeepSearch
-python3 tests/e2e_selector.py /tmp/vmm       # selector: 33 comprobaciones en Chromium (requiere playwright)
+python3 tests/e2e_selector.py /tmp/vmm       # selector: 38 comprobaciones en Chromium (requiere playwright)
 python3 tests/e2e_manual_search.py /tmp/vmm <pdfjs-dist>  # buscador: 26 comprobaciones (pdfjs-dist 3.11.174 opcional, para probar el visor)
 ```
 
