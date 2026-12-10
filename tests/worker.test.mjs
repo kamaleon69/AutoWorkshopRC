@@ -65,3 +65,28 @@ test('Google Drive y Dropbox: enlace de descarga directa; archivos de más de 15
   mockFetch([[/big\.pdf$/, () => new Response('x', {headers: {'content-type': 'application/pdf', 'content-length': String(200e6)}})]]);
   assert.equal((await worker.fetch(req('https://x.example.org/big.pdf'), env)).status, 413);
 });
+
+test('pixeldrain: enlace directo de su API', async () => {
+  calls.length = 0;
+  mockFetch([[/pixeldrain\.com\/api\/file\//, () => new Response('%PDF x', {headers: {'content-type': 'application/pdf'}})]]);
+  const r = await worker.fetch(req('https://pixeldrain.com/u/Ab12Cd34'), env);
+  assert.equal(r.status, 200);
+  assert.ok(calls.some(c => c === 'https://pixeldrain.com/api/file/Ab12Cd34?download'));
+});
+
+test('página de descarga genérica: sigue el botón de descarga (un salto, re-validado)', async () => {
+  mockFetch([
+    [/blog\.example\.org\/descargas\.pdf$/, () => new Response('<html><a class="btn" href="https://cdn.example.org/golf3.pdf" download>Descargar</a></html>', {headers: {'content-type': 'text/html'}})],
+    [/cdn\.example\.org\/golf3\.pdf$/, () => new Response('%PDF x', {headers: {'content-type': 'application/pdf', 'content-disposition': 'attachment; filename="golf3.pdf"'}})],
+  ]);
+  const r = await worker.fetch(req('https://blog.example.org/descargas.pdf'), env);
+  // la URL pedida termina en .pdf (permitida), pero devuelve HTML → se rastrea el enlace real
+  assert.equal(r.status, 200);
+  assert.equal(await r.text(), '%PDF x');
+});
+
+test('página sin enlace de descarga real → 422 (no es un archivo)', async () => {
+  mockFetch([[/blog\.example\.org/, () => new Response('<html>Inicia sesión para descargar</html>', {headers: {'content-type': 'text/html'}})]]);
+  const r = await worker.fetch(req('https://blog.example.org/manual.pdf'), env);
+  assert.equal(r.status, 422);
+});

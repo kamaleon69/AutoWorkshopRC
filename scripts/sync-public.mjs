@@ -10,7 +10,8 @@ import {fileURLToPath} from 'node:url';
 
 export const SYNCED = ['index.html', 'rc-catalog.js', 'rc-files.js', 'rc-repair.js', 'catalog/index.json',
   'vendor/libarchive/libarchive.js', 'vendor/libarchive/worker-bundle.js', 'vendor/libarchive/libarchive.wasm', 'vendor/libarchive/LICENSE',
-  'vendor/rc-crypto.js'];
+  'vendor/rc-crypto.js',
+  'vendor/7z/7zz.es6.js', 'vendor/7z/7zz.wasm', 'vendor/7z/License.txt', 'vendor/7z/unRarLicense.txt'];
 const VERSIONED = ['rc-catalog.js', 'rc-files.js', 'rc-repair.js'];
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const check = process.argv.includes('--check');

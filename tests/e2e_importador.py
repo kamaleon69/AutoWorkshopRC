@@ -160,8 +160,9 @@ with sync_playwright() as p:
     page.wait_for_function(f'rcFiles.items.length > {n1} && !rcFiles.busy', timeout=60000)
     got = page.evaluate("rcFiles.items.slice(%d).map(i=>i.path+'|'+i.text.slice(0,50))" % n1)
     check('PDF con contraseña: abierto con la clave', any('protegido.pdf' in g and 'Kupplung' in g for g in got), got)
-    pstatus = st.inner_text()
-    check('archivo con contraseña: avisado con claridad', 'contraseña' in pstatus and '.7z' in pstatus, pstatus)
+    page.wait_for_function(f"rcFiles.items.some(i=>/protegido\\.7z\\//.test(i.path))", timeout=60000)
+    got2 = page.evaluate("rcFiles.items.map(i=>i.path+'|'+i.text.slice(0,40))")
+    check('7z con contraseña: abierto con 7z-wasm', any('protegido.7z/taller/golf3.txt' in g and 'Zahnriemen' in g for g in got2), [g for g in got2 if 'protegido.7z' in g])
 
     page.locator('#rcFiles').screenshot(path=str(ROOT / 'tests' / 'screenshots' / 'importador.png'))
     check('sin errores de JavaScript', not errors, '; '.join(errors))

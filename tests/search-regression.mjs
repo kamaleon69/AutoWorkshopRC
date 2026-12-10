@@ -21,5 +21,6 @@ const links=f.rcWebLinks('[Descargar](https://mega.nz/file/AbCd1234#'+'k'.repeat
 assert.deepEqual(links.sort(),['https://blog.example.com/wp-content/uploads/golf3.zip','https://mega.nz/file/AbCd1234#'+'k'.repeat(43),'https://www.mediafire.com/file/x1/golf3.rar/file']);
 assert.equal(f.rcDownloadable('https://mega.nz/#!AbCd1234!'+'k'.repeat(43)).kind,'mega');
 assert.equal(f.rcDownloadable('https://www.dropbox.com/scl/fi/abc/manual.pdf?dl=0').kind,'dropbox');
+assert.equal(f.rcDownloadable('https://pixeldrain.com/u/Ab12Cd34').kind,'pixeldrain');
 assert.equal(f.rcDownloadable('https://example.com/page'),null);
 console.log('Search regressions passed');

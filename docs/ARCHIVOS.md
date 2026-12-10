@@ -11,7 +11,7 @@ Desplegable «RC Files · Archivos del vehículo», debajo del garaje. Todo se p
 | Word `.docx` | mammoth 1.8.0 (solo texto) |
 | Texto, HTML, CSV, JSON | Lectura directa |
 | Fotos (JPG, PNG, WebP, GIF, BMP, TIFF) | OCR opcional con Tesseract.js 5.1.1 (español, inglés y alemán) |
-| RAR (v4 y v5), 7z, tar | Se descomprimen en el navegador con libarchive.js 2.0.2 (WebAssembly, licencia BSD/MIT, copia en `vendor/libarchive/`, se carga solo al necesitarla). Si están dañados se avisa. **Con contraseña:** ese motor no descifra el contenido, así que se avisa y se pide abrirlo y subir el contenido |
+| RAR (v4 y v5), 7z, tar | Se descomprimen en el navegador. Primero con libarchive.js 2.0.2 (rápido); si el archivo está cifrado o libarchive no puede, con **7z-wasm** (7-Zip 24.09 en WebAssembly, `vendor/7z/`), que sí abre ZIP, RAR y 7z protegidos con contraseña |
 | PDF con contraseña | Se pide la contraseña y se abre con ella (pdf.js) |
 | .doc, .xls, HEIC… | **No admitidos**: se avisa y se pide convertirlos (p. ej. a PDF) |
 
@@ -63,5 +63,5 @@ El buscador de 01 también descarga los documentos enlazados en blogs y foros qu
 - **Enlaces caídos:** si un documento no responde, se busca una copia en Wayback Machine (archive.org) y se descarga desde ahí.
 - **Descargas que piden iniciar sesión:** no se intenta burlar el acceso. Se avisa y se ofrece el enlace para que lo abras tú, donde ya tienes la sesión iniciada.
 - **PDF con contraseña:** la web la pide y abre el PDF con ella.
-- **Archivos comprimidos con contraseña:** el motor incluido no descifra su contenido; se avisa.
+- **Archivos comprimidos con contraseña (ZIP, RAR, 7z):** la web pide la contraseña y los abre con 7z-wasm.
 - Sin límite práctico de número de descargas (hasta 24 por búsqueda) ni de datos; cada archivo hasta 500 MB.
