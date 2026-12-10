@@ -190,3 +190,10 @@ test('coincidencia documental: vehículo frente a compatibilidad técnica', () =
   assert.match(C.documentMatch('VW Golf AAZ engine repair', {...coded, brand: 'VW'}).level, /código de motor coincidente/);
   assert.match(C.documentMatch('Audi AAZ engine', coded).level, /vehículo no confirmado/);
 });
+
+test('index.html carga rc-catalog.js con la huella de su contenido (evita cachés antiguas)', async () => {
+  const {createHash} = await import('node:crypto');
+  const hash = createHash('sha256').update(readFileSync(new URL('../rc-catalog.js', import.meta.url))).digest('hex').slice(0, 10);
+  const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+  assert.ok(html.includes(`<script src="rc-catalog.js?v=${hash}"></script>`), 'ejecuta node scripts/sync-public.mjs');
+});
