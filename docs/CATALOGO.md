@@ -155,6 +155,11 @@ Probado contra los servicios reales desde la web publicada el 10-12-2026 con sei
 
 Orden de las tarjetas: PDF de la generación → web libre de la generación. Las búsquedas en archive.org bajan de 18 a 12 consultas.
 
+**Más hosters y archivos cifrados (V2.75).**
+- **ZIP, RAR y 7z con contraseña:** se abren en el navegador con 7z-wasm (7-Zip en WebAssembly). La web pide la contraseña y reintenta.
+- **Worker `/api/file`:** nuevo hoster Pixeldrain; si un enlace devuelve una página en vez del archivo, rastrea su botón de descarga y lo sigue (un salto, revalidando que sea público); y usa r.jina.ai como respaldo para leer páginas que bloquean el acceso directo.
+- **No se integra** ningún servicio de descarga que use cuentas de pago o que sirva para saltarse logins; para archivos realmente tras inicio de sesión se sigue ofreciendo abrirlos en tu navegador.
+
 **Más acceso a documentos (V2.74).** Carpetas de MEGA (descifradas en el navegador), enlaces caídos recuperados de Wayback Machine, PDF con contraseña, y sin límite de número de descargas. Las descargas que piden iniciar sesión no se burlan: se ofrece abrirlas en tu navegador. Detalles en [ARCHIVOS.md](ARCHIVOS.md).
 
 **Descarga de documentos que no se pueden incrustar (V2.73).** Los enlaces de blogs y foros a Mega, MediaFire, Dropbox, Google Drive o archivos PDF/ZIP/RAR/7z se descargan, se importan en RC Files y se muestran en 01. 02 busca dentro de ellos. Se descargan como máximo 3 por búsqueda, de hasta 150 MB cada uno. Detalles en [ARCHIVOS.md](ARCHIVOS.md).
@@ -211,7 +216,7 @@ Orden de las tarjetas: PDF de la generación → web libre de la generación. La
 ## 9. Pruebas
 
 ```bash
-npm install && npm test                      # 56 pruebas unitarias (jsdom para el lector de Wikipedia) con fixtures y resultados reales
+npm install && npm test                      # 60 pruebas unitarias (jsdom para el lector de Wikipedia) con fixtures y resultados reales
 node tests/search-regression.mjs             # regresión existente de RC DeepSearch
 python3 tests/e2e_selector.py /tmp/vmm       # selector: 38 comprobaciones en Chromium (requiere playwright)
 python3 tests/e2e_manual_search.py /tmp/vmm <pdfjs-dist>  # buscador y 02: 46 comprobaciones (pdfjs-dist 3.11.174 opcional, para probar el visor)

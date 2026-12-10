@@ -9,7 +9,14 @@ const q=u.searchParams.get('q')||'';const page=Math.max(1,Math.min(100,Number(u.
 // esos servicios o extensiones, nunca páginas HTML, como máximo 150 MB. El cuerpo se reenvía sin
 // procesarlo (sin coste de CPU). El navegador comprueba el tipo real del archivo.
 const RC_FILE_MAX=150e6;
-const RC_FILE_HOSTS=/^(?:dropbox\.com|dl\.dropboxusercontent\.com|mediafire\.com|download\d*\.mediafire\.com|drive\.google\.com|drive\.usercontent\.google\.com|docs\.google\.com|web\.archive\.org|[\w-]+\.userstorage\.mega\.co\.nz)$/;
+const RC_FILE_HOSTS=/^(?:dropbox\.com|dl\.dropboxusercontent\.com|mediafire\.com|download\d*\.mediafire\.com|drive\.google\.com|drive\.usercontent\.google\.com|docs\.google\.com|web\.archive\.org|[\w-]+\.userstorage\.mega\.co\.nz|pixeldrain\.com|r\.jina\.ai)$/;
+function rcSafeHost(u){try{const x=new URL(u);const hh=x.hostname.replace(/^www\./,'');return x.protocol==='https:'&&!x.username&&!x.password&&!x.port&&hh.includes('.')&&!/^[\d.]+$/.test(hh)&&!/\.(local|internal|localhost)$/.test(hh)?x:null}catch{return null}}
+// Busca en una página un enlace de descarga directa (botón, atributo download, meta-refresh o JSON).
+function rcScrapeDownload(html,base){const cands=[];const push=u=>{const s=rcSafeHost(new URL(u.replace(/&amp;/g,'&'),base).href);if(s)cands.push(s.href)};
+ let m;const re=/<meta[^>]+http-equiv=["']?refresh["']?[^>]+content=["'][^"']*url=([^"'>]+)/ig;while(m=re.exec(html))push(m[1]);
+ const re2=/<a[^>]+href=["']([^"']+)["'][^>]*>/ig;while(m=re2.exec(html)){const tag=m[0];if(/download|descargar|télécharger|herunterladen/i.test(tag)||/\.(pdf|zip|rar|7z)(["'?#]|$)/i.test(m[1]))push(m[1])}
+ for(const k of ['download_url','downloadUrl','directLink','direct_link','file_url','fileUrl']){const r3=new RegExp('"'+k+'"\\s*:\\s*"([^"]+)"','ig');while(m=r3.exec(html))push(m[1])}
+ return cands.find(u=>/\.(pdf|zip|rar|7z)(["'?#]|$)/i.test(u))||cands[0]||null}
 async function rcFile(u,origin,allowed,send){
  if(!allowed.includes(origin))return send({error:'Origin not allowed'},403);
  let t;try{t=new URL(u.searchParams.get('url'))}catch{return send({error:'Invalid URL'},400)}
@@ -25,12 +32,21 @@ async function rcFile(u,origin,allowed,send){
   if(h==='drive.google.com'||h==='docs.google.com'){const id=(t.pathname.match(/\/d\/([\w-]{10,})/)||[])[1]||t.searchParams.get('id');if(!id||!/^[\w-]{10,}$/.test(id))return send({error:'Invalid Drive link'},400);
    if(h==='docs.google.com'&&/^\/document\//.test(t.pathname))target=new URL('https://docs.google.com/document/d/'+id+'/export?format=pdf');
    else{target=new URL('https://drive.usercontent.google.com/download');target.search=new URLSearchParams({id,export:'download',confirm:'t'})}}
+  if(h==='pixeldrain.com'){const id=(t.pathname.match(/^\/[ul]\/([\w-]+)/)||[])[1];if(!id)return send({error:'Invalid pixeldrain link'},400);target=new URL('https://pixeldrain.com/api/file/'+id+'?download')}
   if(h==='mediafire.com'){const page=await get(t);if(!page.ok)return send({error:'MediaFire HTTP '+page.status},502);const html=await page.text();const m=html.match(/href="(https:\/\/download\d*\.mediafire\.com\/[^"\s]+)"/);if(!m)return send({error:'MediaFire download link not found'},502);target=new URL(m[1].replace(/&amp;/g,'&'))}
   let r=await get(target);
   if(r.ok&&/text\/html/i.test(r.headers.get('content-type')||'')&&/drive\.usercontent\.google\.com$/.test(new URL(r.url).hostname)){
    // Aviso de Drive para archivos grandes: formulario con los mismos parámetros y un uuid.
    const html=await r.text();const form=html.match(/<form[^>]+action="(https:\/\/drive\.usercontent\.google\.com\/download)"[\s\S]*?<\/form>/);
    if(form){const next=new URL(form[1]);for(const m of form[0].matchAll(/<input[^>]+name="([\w-]+)"[^>]+value="([^"]*)"/g))next.searchParams.set(m[1],m[2]);r=await get(next)}}
+  if((!r.ok||/text\/html/i.test(r.headers.get('content-type')||''))&&!/pixeldrain|userstorage\.mega|web\.archive/.test(new URL(r.url).hostname)){
+   let html='';try{html=r.ok?await r.text():''}catch{}
+   if(!html){try{const jr=await get('https://r.jina.ai/'+r.url);if(jr.ok)html=await jr.text()}catch{}}
+   const link=html&&rcScrapeDownload(html,r.url);
+   if(link){const r2=await get(link);if(r2.ok&&!/text\/html/i.test(r2.headers.get('content-type')||''))r=r2;else return send({error:'Not a file (login or removed)'},422)}
+   else if(!r.ok)return send({error:'HTTP '+r.status},r.status===404?404:502);
+   else return send({error:'Not a file (login or removed)'},422);
+  }
   if(!r.ok)return send({error:'HTTP '+r.status},r.status===404?404:502);
   if(/text\/html/i.test(r.headers.get('content-type')||''))return send({error:'Not a file (login or removed)'},422);
   const len=Number(r.headers.get('content-length')||0);
