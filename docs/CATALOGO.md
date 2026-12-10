@@ -119,19 +119,38 @@ Al cambiar marca o modelo se limpian los campos que dependen de ellos. Todos los
 
 `rcEngineCodes` usa ahora solo códigos explícitos. Antes deducía "códigos" de cualquier sigla en mayúsculas del texto del motor; eso hacía pasar TFSI o JTD por códigos de motor. `RCCatalog.documentMatch` distingue entre coincidencia de vehículo y código de motor coincidente, y nunca declara compatibilidad sin código.
 
-## 7. Cambios respecto a la versión anterior
+## 7. Buscador de manuales
+
+Probado contra los servicios reales desde la web publicada el 10-12-2026 con seis vehículos: Golf III, Clio III, BMW Serie 3 E46, Ibiza 6L, Corolla E12 y Focus CC/206 CC (sin resultados en archive.org).
+
+| Problema observado | Corrección |
+|---|---|
+| Pasaban el Golf I (1974–1984), una página del Vento, subastas y carritos de tienda: el filtro se aplicaba sobre las 24.000 primeras letras de la página, menús incluidos | `RCCatalog.classifyDocument` decide con **título y URL**: exige el modelo, descarta anuncios y subastas, compara los años o intervalos con los de la generación (sin tolerancia en intervalos; ±1 en años sueltos) y marca las tiendas y muros de pago |
+| El Haynes del Clio 2001–2005 aparecía para el Clio 2006–2009 | Los intervalos ya no tienen tolerancia. Un solo año en común se etiqueta "parcial" (p. ej. BMW E90 2005–2010 para un E46 2002–2005) |
+| El mismo manual aparecía dos veces (espejos manualzz/manualzilla) | Deduplicación por título normalizado entre todas las fuentes |
+| Resumen "2 manuales PDF" con 15 tarjetas | Resumen con el total real: PDF de archive.org, web de acceso libre y de pago |
+| Extractos con texto de menús y avisos de compra | Extracto limpio con las líneas que nombran el modelo; el texto completo queda en un desplegable |
+| loc.gov bloqueado siempre por CORS; Google Books en 429 | loc.gov retirado; Google Books se desactiva en la sesión tras un 429 o 403 |
+| Tras unas 15 búsquedas, Tavily (modo gratuito sin clave) responde 429, también a través del Worker, y la app lo mostraba como "Red/CORS" | Se detecta, se pausa la búsqueda web 5 minutos sin reintentar y el resumen lo dice. Archive.org y el resto de fuentes siguen funcionando |
+
+Orden de las tarjetas: PDF de la generación → web libre de la generación → documentos parciales o genéricos → tiendas de pago. Las búsquedas en archive.org bajan de 18 a 12 consultas.
+
+**Limitación conocida.** Sin denominaciones de generación ni códigos de chasis en el dataset, un título sin años como "Bentley BMW 3 Series (E36)" no se puede descartar para un E46. El filtro estricto que ya existía (`rcStrictMatch`) exige años coincidentes o código de motor, así que la mayoría de estos documentos no llega a mostrarse.
+
+## 8. Cambios respecto a la versión anterior
 
 - **Eliminada** la lista fija de 13 motores del "Golf III" con códigos (1Z, AHU, AAZ, ABF…) y sus años de 1996. No tenían fuente y se mostraban como opciones del catálogo. Siguen en el historial de git si se quieren recuperar como datos documentados.
 - **Eliminada** la numeración de generaciones por orden cronológico (`generationAliases`).
 - El `all.json` completo (82 MB) ya no se descarga al abrir la app: ahora se descarga una marca cada vez, con caché.
 - vPIC ya no añade sus marcas estadounidenses a la lista de turismos, salvo que falle el índice del catálogo.
 
-## 8. Pruebas
+## 9. Pruebas
 
 ```bash
-node --test tests/*.test.mjs                 # 17 pruebas unitarias con fixtures reales
+node --test tests/*.test.mjs                 # 26 pruebas unitarias con fixtures y resultados reales
 node tests/search-regression.mjs             # regresión existente de RC DeepSearch
-python3 tests/e2e_selector.py /tmp/vmm       # 33 comprobaciones en Chromium (requiere playwright)
+python3 tests/e2e_selector.py /tmp/vmm       # selector: 33 comprobaciones en Chromium (requiere playwright)
+python3 tests/e2e_manual_search.py /tmp/vmm  # buscador de manuales: 15 comprobaciones
 ```
 
 Los fixtures de `tests/fixtures/` son extractos sin modificar del commit `ad1d976` (ODbL 1.0).

@@ -1,0 +1,143 @@
+"""Prueba de navegador del buscador de manuales ("Buscar manual de taller").
+
+Uso: python3 tests/e2e_manual_search.py <ruta-al-clon-de-vehicle-makes-models>
+
+Simula Tavily y archive.org con títulos y URLs REALES obtenidos el 10-12-2026 desde la
+web publicada (Golf 3 Doors 1991, 1.9 TDI). El resto de servicios externos se bloquea.
+"""
+import functools
+import http.server
+import json
+import re
+import sys
+import threading
+from pathlib import Path
+from urllib.parse import urlparse, parse_qs
+
+from playwright.sync_api import sync_playwright, expect
+
+ROOT = Path(__file__).resolve().parent.parent
+DATA = Path(sys.argv[1]) / 'data' / 'json'
+handler = functools.partial(http.server.SimpleHTTPRequestHandler, directory=str(ROOT))
+handler.log_message = lambda *a: None
+server = http.server.ThreadingHTTPServer(('127.0.0.1', 0), handler)
+threading.Thread(target=server.serve_forever, daemon=True).start()
+URL = f'http://127.0.0.1:{server.server_port}/index.html'
+
+CART = 'Skip to content\nItem added to your cart\nView cart\n'
+WEB = [  # (título, url, contenido bruto) — reales salvo el cuerpo, abreviado
+    ('VW Golf III (A3, 1991-1998) Workshop & Repair Manuals | Best Books Compared', 'https://www.tmbbooks.com/en/autom_Vwrep19.html',
+     '## VW Golf 3 & Vento - 4 cyl Petrol & Diesel (Feb 1992 - Mar 1998) | Haynes Service and Repair Manual\nHaynes Repair Manual covering the Volkswagen Golf 3 with removal and installation procedures, tightening torque tables and wiring diagrams.'),
+    ('1991 VOLKSWAGEN Golf III 3 Doors OEM Service and Repair ...', 'https://factorymanuals.net/products/1991-volkswagen-golf-iii-3-doors-oem-service-and-repair-workshop-manual',
+     CART + 'Volkswagen Golf III service and repair workshop manual: removal, installation, tightening torque, special tools.'),
+    ('Step by step workshop manual for car repair Volkswagen Golf 1, diesel 1974-1984', 'https://www.vwmanual.ru/en/golf/1_d',
+     'Volkswagen Golf workshop manual. Removal and installation. Tightening torque. Golf 1991 Golf 1995 menu.'),
+    ('manual de taller y guía de tasaciones gt. volks - Compra venta en todocoleccion', 'https://www.todocoleccion.net/catalogos-coches-motos/manual-taller-guia-tasaciones-gt-volkswagen-enero-1994~x449168532',
+     'Volkswagen Golf manual de taller 1994. desmontaje montaje par de apriete'),
+    ('Auto Reparaturanleitungen & Werkstatthandbücher - VW Ve', 'https://www.kfz-verlag.de/vento-1991-1998/c-109.html',
+     'VW Golf und Vento Werkstatthandbuch 1993. Ausbau Einbau Anzugsdrehmoment'),
+    ('Volkswagen Golf Workshop, Service & Repair Manuals – Free Haynes Alternative', 'https://workshop-manuals.com/volkswagen/golf',
+     'Volkswagen Golf workshop manual covering 1985 to 2020 models. Removal and installation of the timing belt, tightening torque values, special tools.'),
+]
+ARCHIVE = [
+    {'identifier': 'manualzz-id-1092253', 'title': 'Volkswagen 1995 Volkswagen Golf III GL Repair manual', 'description': 'Golf III repair manual'},
+    {'identifier': 'manualzilla-id-7410735', 'title': 'Volkswagen 1995 Volkswagen Golf III GL Repair manual', 'description': 'Golf III repair manual'},
+    {'identifier': 'vwgolf1-1978', 'title': 'Volkswagen Golf 1974-1983 workshop manual', 'description': 'Golf I'},
+]
+state = {'tavily': 'ok', 'tavily_calls': 0}
+results = []
+
+
+def check(name, cond, info=''):
+    results.append((name, bool(cond)))
+    print(('PASS ' if cond else 'FAIL ') + name + (f' — {info}' if info and not cond else ''))
+
+
+def route(r):
+    url = r.request.url
+    if url.startswith('http://127.0.0.1'):
+        return r.continue_()
+    m = re.match(r'https://raw\.githubusercontent\.com/gor3a/vehicle-makes-models/[0-9a-f]{40}/data/json/([a-z0-9\-]+\.json)$', url)
+    if m:
+        return r.fulfill(status=200, body=(DATA / m.group(1)).read_bytes(), headers={'access-control-allow-origin': '*'})
+    cors = {'access-control-allow-origin': '*', 'content-type': 'application/json'}
+    if url.startswith('https://api.tavily.com/'):
+        state['tavily_calls'] += 1
+        if state['tavily'] == 'down':
+            return r.fulfill(status=429, body='{}')  # sin cabecera CORS, como el servicio real
+        if url.endswith('/extract'):
+            return r.fulfill(status=200, body=json.dumps({'results': []}), headers=cors)
+        res = [{'title': t, 'url': u, 'content': raw[:200], 'raw_content': raw} for t, u, raw in WEB]
+        return r.fulfill(status=200, body=json.dumps({'results': res}), headers=cors)
+    if url.startswith('https://archive.org/advancedsearch.php'):
+        page = int(parse_qs(urlparse(url).query).get('page', ['1'])[0])
+        docs = ARCHIVE if page == 1 else []
+        return r.fulfill(status=200, body=json.dumps({'response': {'numFound': len(ARCHIVE), 'docs': docs}}), headers=cors)
+    if url.startswith('https://archive.org/metadata/'):
+        ident = url.rsplit('/', 1)[1]
+        return r.fulfill(status=200, body=json.dumps({'metadata': {'title': ident}, 'files': [{'name': ident + '.pdf'}]}), headers=cors)
+    return r.abort()
+
+
+def run_search(page):
+    page.locator('#rcFindManual').click()
+    page.wait_for_function("!document.getElementById('rcFindManual').disabled", timeout=90000)
+    return page.locator('#rcManualResults')
+
+
+def cards(page):
+    return page.eval_on_selector_all('#rcManualResults > details[data-rc-manual-rank]',
+                                     "els=>els.map(e=>({t:e.querySelector('summary').textContent,r:+e.dataset.rcManualRank,a:e.dataset.rcAccess,n:e.querySelector('p')?.textContent||'',body:e.querySelector('.rc-doc-text')?.textContent||''}))")
+
+
+with sync_playwright() as p:
+    browser = p.chromium.launch()
+    ctx = browser.new_context(viewport={'width': 1280, 'height': 900})
+    ctx.route('**/*', route)
+    page = ctx.new_page()
+    errors = []
+    page.on('pageerror', lambda e: errors.append(str(e)))
+    page.goto(URL)
+    page.wait_for_function("window.RCCatalog && rcCat.index", timeout=15000)
+    page.evaluate("rcVehicleChooseBrand('Volkswagen')")
+    expect(page.locator('#engineStatus')).to_contain_text('generaciones', timeout=20000)
+    page.evaluate("""(()=>{const o=rcModelOptions('golf 1993').find(x=>x.value==='Golf · Golf 3 Doors (1991)');rcChooseModel(o);
+      rcChooseEngine(rcEngineOptionsFor('').find(x=>x.value.includes('90 CV / 66 kW')))})()""")
+
+    out = run_search(page)
+    cs = cards(page)
+    titles = [c['t'] for c in cs]
+    check('descarta Golf I (1974-1984) web y archivo', not any('Golf 1' in t or '1974' in t for t in titles), titles)
+    check('descarta anuncio de todocoleccion', not any('todocoleccion' in t for t in titles))
+    check('descarta página del Vento', not any('VW Ve' in t for t in titles))
+    check('manual de dos espejos aparece una sola vez', sum('Golf III GL' in t for t in titles) == 1, titles)
+    check('orden por relevancia (rangos no decrecientes)', [c['r'] for c in cs] == sorted(c['r'] for c in cs), [(c['r'], c['t'][:30]) for c in cs])
+    check('el PDF de la generación va primero', cs and 'Golf III GL' in cs[0]['t'], titles[:2])
+    shop = next((c for c in cs if 'factorymanuals' in c['t'] or 'OEM Service' in c['t']), None)
+    check('tienda marcada de pago', shop and shop['a'] == 'pago' and 'De pago' in shop['n'], shop)
+    check('página general con años de otras generaciones no se muestra', not any('Free Haynes' in t for t in titles))
+    tmb = next((c for c in cs if 'Best Books' in c['t']), None)
+    check('extracto legible sin menús', tmb and tmb['body'].startswith('VW Golf 3 & Vento') and 'cart' not in tmb['body'], tmb and tmb['body'][:120])
+    summary = out.locator(':scope > p').first.inner_text()
+    check('resumen coherente con las tarjetas', f'{len(cs)} documentos candidatos' in summary and '1 PDF en archive.org' in summary, summary)
+    diag = out.inner_text()
+    check('diagnóstico explica los descartes', 'Otro vehículo o anuncio' in diag, diag[-300:])
+
+    # Límite de Tavily: aviso claro y sin reintentos durante la pausa
+    state['tavily'] = 'down'
+    page.evaluate("rcWebCache.clear()")
+    run_search(page)
+    calls = state['tavily_calls']
+    txt = page.locator('#rcManualResults').inner_text()
+    check('límite de Tavily: aviso en el resumen', 'límite de uso' in page.locator('#rcManualResults > p').first.inner_text().lower(), txt[:300])
+    check('límite de Tavily: el archivo sigue dando resultados', any('Golf III GL' in c['t'] for c in cards(page)))
+    run_search(page)
+    check('límite de Tavily: no reintenta durante la pausa', state['tavily_calls'] == calls, f"{calls} → {state['tavily_calls']}")
+    check('sin errores de JavaScript', not errors, '; '.join(errors))
+    page.screenshot(path=str(ROOT / 'tests' / 'screenshots' / 'buscador-manuales.png'), full_page=True)
+    browser.close()
+
+server.shutdown()
+failed = [r for r in results if not r[1]]
+print(f'\n{len(results) - len(failed)}/{len(results)} comprobaciones superadas')
+sys.exit(1 if failed else 0)

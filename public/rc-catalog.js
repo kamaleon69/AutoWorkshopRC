@@ -558,6 +558,104 @@
     };
   }
 
+  // ------------------------------------------------- clasificación de resultados
+
+  const BRAND_SHORT = {'volkswagen': ['vw'], 'mercedes benz': ['mercedes', 'mb'], 'chevrolet': ['chevy'], 'alfa romeo': ['alfa']};
+  const MARKETPLACE = /(^|\.)(todocoleccion\.net|ebay\.[a-z.]+|wallapop\.com|milanuncios\.com|amazon\.[a-z.]+|etsy\.com|mercadoli[bv]re\.[a-z.]+|subito\.it|leboncoin\.fr|kleinanzeigen\.de|olx\.[a-z.]+|allegro\.pl|catawiki\.[a-z]+)$/i;
+  const MARKET_TEXT = /\b(compra ?venta|subasta|auction|for sale|en venta|zu verkaufen|a vendre)\b/i;
+  const SHOP_TEXT = /add(ed)? to (your )?cart|in den warenkorb|warenkorb|a[nñ]adir al carrito|ajouter au panier|checkout|upgrade to download|free trial|buy now|comprar ahora|jetzt kaufen|versandkostenfrei|b[uü]cherversand|precio:|price:|\$\s?\d+[.,]\d{2}|\d+[.,]\d{2}\s?(€|eur)\b/i;
+  const yearsIn = s => (String(s).match(/(?<!\d)(19[3-9]\d|20[0-4]\d)(?!\d)/g) || []).map(Number);
+
+  /** Tokens del título y de la ruta de la URL (sin dominio ni parámetros). */
+  function docTokens(title, url) {
+    let path = '';
+    try { path = decodeURIComponent(new URL(url).pathname); } catch { path = ''; }
+    return {title: norm(title), path: norm(path), all: ' ' + norm(title) + ' ' + norm(path) + ' '};
+  }
+
+  /**
+   * Decide si un documento encontrado corresponde al vehículo, mirando título y URL
+   * (no el cuerpo, que suele traer menús con otros modelos y años).
+   *  - rechaza anuncios y subastas;
+   *  - exige el modelo en el título o la URL y la marca en título, URL o extracto;
+   *  - si el título o la URL dan años y ninguno cae en la generación (±1), lo rechaza;
+   *  - marca las tiendas y muros de pago como "pago".
+   * Devuelve {keep, reason, access:'libre'|'pago', scope:'generación'|'genérico', rank}.
+   */
+  function classifyDocument({title = '', url = '', snippet = '', body = ''} = {}, id = {}) {
+    let host = '';
+    try { host = new URL(url).hostname.replace(/^www\./, ''); } catch { host = ''; }
+    const t = docTokens(title, url);
+    if (MARKETPLACE.test(host) || MARKET_TEXT.test(title)) return {keep: false, reason: 'anuncio o subasta'};
+
+    const model = norm(String(id.model || '').split('/')[0]);
+    if (model) {
+      const parts = model.split(' ').filter(Boolean);
+      if (!parts.every(p => t.all.includes(' ' + p + ' '))) return {keep: false, reason: 'el título y la URL no nombran el modelo'};
+    }
+    const bk = brandKey(id.brand || '');
+    if (bk) {
+      const names = [bk, ...(BRAND_SHORT[bk] || [])];
+      const hay = t.all + ' ' + norm(snippet) + ' ' + norm(host) + ' ';
+      if (!names.some(n => hay.includes(' ' + n + ' ') || norm(host).includes(n.replace(/ /g, '')))) return {keep: false, reason: 'no consta la marca'};
+    }
+    let scope = 'genérico';
+    if (id.yearRange && id.yearRange[0] != null) {
+      const lo = id.yearRange[0] - 1, hi = (id.yearRange[1] ?? new Date().getFullYear()) + 1;
+      const text = title + ' ' + t.path;
+      // Intervalos "1974-1984", "2001 to 2005", "1984 thru 1992" y el formato Haynes "(02-08)".
+      const ranges = [...String(text).matchAll(/(?<!\d)((?:19|20)\d{2})\s*(?:-|–|—|to|thru|through|a|bis|\s)\s*((?:19|20)\d{2})(?!\d)/gi)].map(m => [Number(m[1]), Number(m[2])]);
+      for (const m of String(title).matchAll(/\((\d{2})\s*[-–]\s*(\d{2})\)/g)) {
+        const full = n => (n > 40 ? 1900 : 2000) + n;
+        ranges.push([full(Number(m[1])), full(Number(m[2]))]);
+      }
+      const gs = id.yearRange[0], ge = id.yearRange[1] ?? new Date().getFullYear();
+      const singles = [...yearsIn(title), ...yearsIn(t.path)].filter(y => !ranges.some(([a, b]) => y === a || y === b));
+      if (ranges.length || singles.length) {
+        // Intervalos: solapamiento real, sin tolerancia. Años sueltos: ±1 (año modelo frente a fabricación).
+        const overlap = ([a, b]) => Math.min(b, ge) - Math.max(a, gs) + 1;
+        const best = Math.max(-1, ...ranges.map(overlap));
+        const singleOk = singles.some(y => y >= lo && y <= hi);
+        if (best < 1 && !singleOk) {
+          const shown = [...ranges.map(([a, b]) => `${a}–${b}`), ...singles];
+          return {keep: false, reason: `años de otra generación (${[...new Set(shown)].join(', ')})`};
+        }
+        // Un solo año en común entre intervalos suele ser el año de transición entre generaciones.
+        scope = best === 1 && !singleOk && (ge - gs) >= 1 ? 'parcial' : 'generación';
+      }
+    }
+    const paid = SHOP_TEXT.test(String(body).slice(0, 6000)) || SHOP_TEXT.test(snippet)
+      || /\/(products?|produkt|p|shop|tienda|store|cart)\//i.test(url) || /\bbest .{0,30}compared\b/i.test(title);
+    const rank = (paid ? 2 : 0) + (scope === 'generación' ? 0 : 1);
+    if (scope === 'parcial') return {keep: true, reason: null, access: paid ? 'pago' : 'libre', scope, rank: rank + 1};
+    return {keep: true, reason: null, access: paid ? 'pago' : 'libre', scope, rank};
+  }
+
+  /** Clave para detectar el mismo documento servido desde varios espejos. */
+  function documentKey(title) {
+    return norm(title).replace(/\b(pdf|download|descargar|manual|manuals?)\b/g, ' ').replace(/\s+/g, ' ').trim();
+  }
+
+  /**
+   * Extracto legible: quita enlaces, imágenes, menús y avisos de tienda, y prioriza
+   * las líneas que nombran el modelo o tratan de procedimientos.
+   */
+  function cleanExcerpt(raw, id = {}, max = 900) {
+    const model = norm(String(id.model || '').split('/')[0]);
+    const lines = String(raw || '')
+      .replace(/!\[[^\]]*\]\([^)]*\)/g, ' ')
+      .replace(/\[([^\]]*)\]\([^)]*\)/g, '$1')
+      .replace(/data:[^\s)]+/g, ' ')
+      .split(/\n+/)
+      .map(l => l.replace(/^[#>*\-\s|]+/, '').replace(/\s+/g, ' ').trim())
+      .filter(l => l.length >= 40 && !SHOP_TEXT.test(l) && !/cookie|skip to|log ?in|sign ?in|newsletter|privacy|datenschutz|impressum|javascript/i.test(l));
+    const score = l => (model && norm(l).includes(model) ? 2 : 0) + (/manual|repair|workshop|taller|werkstatt|engine|motor|torque|wiring|diagnos/i.test(l) ? 1 : 0);
+    const picked = lines.map((l, i) => [l, score(l), i]).sort((a, b) => b[1] - a[1] || a[2] - b[2]);
+    let out = '';
+    for (const [l] of picked) { if (out.length + l.length > max) break; out += (out ? '\n' : '') + l; }
+    return out;
+  }
+
   // --------------------------------------------------------------- entrada manual
 
   /** Motor introducido a mano. Solo guarda lo escrito; nada se infiere. */
@@ -572,5 +670,6 @@
     cylindersText, displacementCc, engineCode, valves, provenance, shortEngineName, buildMakeIndex,
     yearsText, generationCoversYear, searchGenerations, yearOptions, engineSummary, engineOptions,
     engineSheet, vehicleIdentity, deepSearchQueries, documentMatch, manualEngine,
+    classifyDocument, documentKey, cleanExcerpt,
   };
 });
