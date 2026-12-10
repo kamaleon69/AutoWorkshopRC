@@ -8,15 +8,23 @@ import {createHash} from 'node:crypto';
 import {dirname, join} from 'node:path';
 import {fileURLToPath} from 'node:url';
 
-export const SYNCED = ['index.html', 'rc-catalog.js', 'catalog/index.json'];
+export const SYNCED = ['index.html', 'rc-catalog.js', 'rc-files.js', 'catalog/index.json'];
+const VERSIONED = ['rc-catalog.js', 'rc-files.js'];
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const check = process.argv.includes('--check');
-const hash = createHash('sha256').update(readFileSync(join(root, 'rc-catalog.js'))).digest('hex').slice(0, 10);
 const indexPath = join(root, 'index.html');
 const html = readFileSync(indexPath, 'utf8');
-const versioned = html.replace(/<script src="rc-catalog\.js(?:\?v=[0-9a-f]+)?"><\/script>/, `<script src="rc-catalog.js?v=${hash}"></script>`);
+let versioned = html;
+const hashes = {};
+for (const f of VERSIONED) {
+  const hash = createHash('sha256').update(readFileSync(join(root, f))).digest('hex').slice(0, 10);
+  hashes[f] = hash;
+  const re = new RegExp(`<script src="${f.replace('.', '\\.')}(?:\\?v=[0-9a-f]+)?"></script>`);
+  if (!re.test(versioned)) { console.error(`No se encontró <script src="${f}"> en index.html`); process.exitCode = 1; }
+  versioned = versioned.replace(re, `<script src="${f}?v=${hash}"></script>`);
+}
+const hash = Object.entries(hashes).map(([f, h]) => `${f}?v=${h}`).join(' · ');
 let bad = 0;
-if (versioned === html && !html.includes(`rc-catalog.js?v=${hash}"`)) { console.error('No se encontró <script src="rc-catalog.js"> en index.html'); bad++; }
 if (check) {
   if (versioned !== html) { console.error('index.html no lleva la huella actual de rc-catalog.js'); bad++; }
 } else writeFileSync(indexPath, versioned);
@@ -31,4 +39,4 @@ for (const f of SYNCED) {
   }
 }
 if (bad) process.exit(1);
-console.log(check ? `public/ sincronizado · rc-catalog.js?v=${hash}` : `Copiados ${SYNCED.length} ficheros a public/ · rc-catalog.js?v=${hash}`);
+console.log(check ? `public/ sincronizado · ${hash}` : `Copiados ${SYNCED.length} ficheros a public/ · ${hash}`);
