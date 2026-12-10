@@ -57,6 +57,13 @@ WEB = [  # (título, url, contenido bruto) — reales salvo el cuerpo, abreviado
     # Ficticios (no proceden de la búsqueda real): página libre y PDF libre de la generación.
     ('VW Golf III 1991-1997 timing belt replacement - workshop manual', 'https://wiki.example.org/vw-golf-iii-timing-belt',
      '[Skip to content](#a)\n# VW Golf III timing belt - removal and installation\n1. Remove the engine cover.\n2. Slacken the tensioner. Tightening torque 20 Nm.\n3. Remove the belt. Special tools: T10020.'),
+    # Ficticios: blog con documentos subidos por usuarios (Drive y Scribd) y blog de otra generación.
+    ('Manual de taller VW Golf III 1991-1997 en PDF', 'https://mecanicavw.blogspot.com/2014/05/manual-taller-golf-iii.html',
+     'Os dejo el manual de taller del Golf III (1991-1997) que me pasó un compañero del foro. Desmontaje y montaje, pares de apriete.\n'
+     '[Descargar aquí](https://drive.google.com/file/d/1AbCdEfGhIjKlMnOpQrSt/view?usp=sharing)\n[Compartir](https://www.facebook.com/sharer.php?u=x)\n'
+     '[Ver en Scribd](https://www.scribd.com/document/123456789/Golf-III-taller)'),
+    ('Manual de taller VW Golf II 1983-1991 PDF', 'https://otroblog.blogspot.com/golf-ii.html',
+     'Manual de taller del Golf II 1983-1991. Desmontaje y montaje.\n[Descargar](https://drive.google.com/file/d/9ZyXwVuTsRqPoNmLkJiH/view)'),
     ('VW Golf III 1991-1997 Reparaturleitfaden Zahnriemen (PDF)', 'https://docs.example.org/golf3-zahnriemen.pdf',
      'VW Golf III Reparaturleitfaden Zahnriemen Ausbau Einbau Anzugsdrehmoment 1993'),
 ]
@@ -67,6 +74,8 @@ ARCHIVE = [
     {'identifier': 'vwgolfvento9296s0000john', 'title': 'VW Golf and Vento (92-96) Service and Repair Manual', 'description': 'Haynes'},
     # Ficticio: manual técnico en préstamo.
     {'identifier': 'vwgolf3rlf0000vw', 'title': 'VW Golf III 1992-1997 Reparaturleitfaden', 'description': 'Werkstatthandbuch Golf III'},
+    # Ficticio: "service manual" corto (300 págs): de servicio, fuera.
+    {'identifier': 'golf3-service-1993', 'title': 'VW Golf III 1993 Service Manual', 'description': 'Golf III'},
     # Ficticio: título neutro, pero la portada es de un Haynes.
     {'identifier': 'golf3-repair-scan', 'title': 'VW Golf III 1993 Repair manual', 'description': 'Golf III'},
     {'identifier': 'manualzz-id-1092253', 'title': 'Volkswagen 1995 Volkswagen Golf III GL Repair manual', 'description': 'Golf III repair manual'},
@@ -115,6 +124,7 @@ def route(r):
             'vw-golf-iii-1992-1997-workshop-manual': ({'imagecount': '640'}, [{'name': 'golf3.pdf', 'size': '98000000'}]),
             'vwgolfvento9296s0000john': ({'imagecount': '298', 'access-restricted-item': 'true'}, [{'name': 'x.pdf', 'size': '37000000', 'private': 'true'}, {'name': 'x_encrypted.pdf', 'size': '37000000'}]),
             'vwgolf3rlf0000vw': ({'imagecount': '420', 'access-restricted-item': 'true'}, [{'name': 'y.pdf', 'size': '52000000', 'private': 'true'}, {'name': 'y_encrypted.pdf', 'size': '52000000'}]),
+            'golf3-service-1993': ({'imagecount': '300'}, [{'name': 'svc.pdf', 'size': '40000000'}]),
             'golf3-repair-scan': ({'imagecount': '320'}, [{'name': 'scan.pdf', 'size': '61000000'}, {'name': 'scan_djvu.txt', 'size': '900000'}]),
         }.get(ident, ({}, [{'name': ident + '.pdf', 'size': '477394'}]))
         return r.fulfill(status=200, body=json.dumps({'server': 'ia800000.us.archive.org', 'dir': '/1/items/' + ident, 'metadata': {'title': ident, **meta[0]}, 'files': meta[1]}), headers=cors)
@@ -169,6 +179,16 @@ with sync_playwright() as p:
     lend = page.locator('#rcManualResults > details[data-rc-lending]')
     check('fuera los manuales de servicio (Haynes en el título)', not any('Vento' in t for t in titles) and page.locator('#rcManualResults', has_text='Golf and Vento').count() == 0, titles)
     check('fuera los manuales de servicio (Haynes en la portada)', not any('1993 Repair manual' in t for t in titles) and state.get('cover') == 'bytes=0-6000', (titles, state.get('cover')))
+    check('fuera el «Service Manual» corto (300 págs)', not any('1993 Service Manual' in t for t in titles), titles)
+    unof = page.locator('#rcManualResults details[data-rc-unofficial]')
+    srcs = unof.locator('iframe.rc-viewer').evaluate_all("els=>els.map(e=>e.dataset.src)")
+    check('blog: documentos subidos (Drive y Scribd) aparecen como «No oficial»', sorted(srcs) == ['https://drive.google.com/file/d/1AbCdEfGhIjKlMnOpQrSt/preview', 'https://www.scribd.com/embeds/123456789/content?start_page=1&view_mode=scroll'] and 'No oficial' in unof.first.locator('summary').inner_text(), srcs)
+    unof.first.locator('summary').click()
+    page.wait_for_timeout(300)
+    check('pulsar un «No oficial» lo muestra en el visor de 01', page.locator('#rcManualView iframe.rc-viewer').get_attribute('src') in srcs and 'no oficial' in page.locator('#rcManualView').inner_text().lower(), page.locator('#rcManualView').inner_text()[:200])
+    page.evaluate("rcCat.manualPinned=false;rcPickBest()")
+    check('blog de otra generación (Golf II) fuera', not any('9ZyXwVuTsRqPoNmLkJiH' in x for x in srcs))
+    check('los no oficiales van detrás de los oficiales', cs[0]['t'].startswith('VW Golf III 1992-1997 Workshop Manual'))
     lend_ok = lend.count() == 1 and 'Reparaturleitfaden' in lend.text_content() and lend.locator('a.rc-borrow').count() == 1 and lend.locator('iframe').count() == 0
     check('manual completo en préstamo, detrás y con botón de préstamo', lend_ok and cs[0]['t'] != lend.locator('summary').text_content(), titles)
     frag = page.locator('.rc-frag-box')
