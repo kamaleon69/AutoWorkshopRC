@@ -155,6 +155,8 @@ Probado contra los servicios reales desde la web publicada el 10-12-2026 con sei
 
 Orden de las tarjetas: PDF de la generación → web libre de la generación. Las búsquedas en archive.org bajan de 18 a 12 consultas.
 
+**Más acceso a documentos (V2.74).** Carpetas de MEGA (descifradas en el navegador), enlaces caídos recuperados de Wayback Machine, PDF con contraseña, y sin límite de número de descargas. Las descargas que piden iniciar sesión no se burlan: se ofrece abrirlas en tu navegador. Detalles en [ARCHIVOS.md](ARCHIVOS.md).
+
 **Descarga de documentos que no se pueden incrustar (V2.73).** Los enlaces de blogs y foros a Mega, MediaFire, Dropbox, Google Drive o archivos PDF/ZIP/RAR/7z se descargan, se importan en RC Files y se muestran en 01. 02 busca dentro de ellos. Se descargan como máximo 3 por búsqueda, de hasta 150 MB cada uno. Detalles en [ARCHIVOS.md](ARCHIVOS.md).
 
 **Tamaño del manual y fuentes no oficiales (V2.72).**
@@ -209,10 +211,10 @@ Orden de las tarjetas: PDF de la generación → web libre de la generación. La
 ## 9. Pruebas
 
 ```bash
-npm install && npm test                      # 54 pruebas unitarias (jsdom para el lector de Wikipedia) con fixtures y resultados reales
+npm install && npm test                      # 56 pruebas unitarias (jsdom para el lector de Wikipedia) con fixtures y resultados reales
 node tests/search-regression.mjs             # regresión existente de RC DeepSearch
 python3 tests/e2e_selector.py /tmp/vmm       # selector: 38 comprobaciones en Chromium (requiere playwright)
-python3 tests/e2e_manual_search.py /tmp/vmm <pdfjs-dist>  # buscador y 02: 43 comprobaciones (pdfjs-dist 3.11.174 opcional, para probar el visor)
+python3 tests/e2e_manual_search.py /tmp/vmm <pdfjs-dist>  # buscador y 02: 46 comprobaciones (pdfjs-dist 3.11.174 opcional, para probar el visor)
 ```
 
 Los fixtures de `tests/fixtures/` son extractos sin modificar del commit `ad1d976` (ODbL 1.0).

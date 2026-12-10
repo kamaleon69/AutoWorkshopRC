@@ -48,6 +48,13 @@ test('MediaFire: lee la página y sigue el enlace de descarga', async () => {
   assert.ok(calls.some(c => c.startsWith('https://download1234.mediafire.com/')));
 });
 
+test('Wayback Machine (web.archive.org) permitido para recuperar enlaces caídos', async () => {
+  mockFetch([[/web\.archive\.org/, () => new Response('%PDF x', {headers: {'content-type': 'application/pdf'}})]]);
+  const r = await worker.fetch(req('https://web.archive.org/web/2020id_/https://caido.example.org/m.pdf'), env);
+  assert.equal(r.status, 200);
+  assert.equal(await r.text(), '%PDF x');
+});
+
 test('Google Drive y Dropbox: enlace de descarga directa; archivos de más de 150 MB, fuera', async () => {
   calls.length = 0;
   mockFetch([[/drive\.usercontent|dropbox/, () => new Response('%PDF', {headers: {'content-type': 'application/pdf'}})]]);

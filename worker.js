@@ -9,7 +9,7 @@ const q=u.searchParams.get('q')||'';const page=Math.max(1,Math.min(100,Number(u.
 // esos servicios o extensiones, nunca páginas HTML, como máximo 150 MB. El cuerpo se reenvía sin
 // procesarlo (sin coste de CPU). El navegador comprueba el tipo real del archivo.
 const RC_FILE_MAX=150e6;
-const RC_FILE_HOSTS=/^(?:dropbox\.com|dl\.dropboxusercontent\.com|mediafire\.com|download\d*\.mediafire\.com|drive\.google\.com|drive\.usercontent\.google\.com|docs\.google\.com)$/;
+const RC_FILE_HOSTS=/^(?:dropbox\.com|dl\.dropboxusercontent\.com|mediafire\.com|download\d*\.mediafire\.com|drive\.google\.com|drive\.usercontent\.google\.com|docs\.google\.com|web\.archive\.org|[\w-]+\.userstorage\.mega\.co\.nz)$/;
 async function rcFile(u,origin,allowed,send){
  if(!allowed.includes(origin))return send({error:'Origin not allowed'},403);
  let t;try{t=new URL(u.searchParams.get('url'))}catch{return send({error:'Invalid URL'},400)}
