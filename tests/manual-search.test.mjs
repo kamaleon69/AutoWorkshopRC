@@ -72,3 +72,19 @@ test('cleanExcerpt quita menús, carrito y enlaces', () => {
   assert.match(x, /^VW Golf 3 & Vento/);
   assert.ok(!/trial|cart|Skip|data:|\]\(/.test(x), x);
 });
+
+test('solo documentos de tu modelo y generación, legibles', () => {
+  const own = (t, u, b = '') => C.isOwnModelDocument(C.classifyDocument({title: t, url: u, body: b}, golf), golf);
+  assert.equal(own('Volkswagen 1995 Volkswagen Golf III GL Repair manual', arch('manualzz-id-1092253')), true);
+  assert.equal(own('Volkswagen Golf Workshop, Service & Repair Manuals', 'https://workshop-manuals.com/volkswagen/golf'), false, 'genérico sin años');
+  assert.equal(own('1991 VOLKSWAGEN Golf III 3 Doors OEM Service and Repair', 'https://factorymanuals.net/products/golf-iii'), false, 'de pago');
+  assert.equal(own('BMW 3 Series ( E 90) Service Manual 2005 2010', arch('x')), false, 'otro modelo');
+  assert.equal(C.isOwnModelDocument(C.classifyDocument({title: 'BMW 3 Series ( E 90) Service Manual 2005 2010', url: arch('x')}, bmw), bmw), false, 'parcial');
+  const noGen = {brand: 'Volkswagen', model: 'Golf'};
+  assert.equal(C.isOwnModelDocument(C.classifyDocument({title: 'Volkswagen Golf repair manual', url: arch('x')}, noGen), noGen), true, 'sin generación: basta el modelo');
+});
+
+test('readableText conserva el orden y quita navegación', () => {
+  const t = C.readableText('[Skip to content](#a)\n# Timing belt - removal\n![img](x.png)\n1. Remove the [engine cover](/c).\n2. Slacken the tensioner.\nItem added to your cart\n2. Slacken the tensioner.\n© 2024 · · ·');
+  assert.equal(t, 'Timing belt - removal\n1. Remove the engine cover.\n2. Slacken the tensioner.');
+});

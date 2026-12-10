@@ -631,6 +631,44 @@
     return {keep: true, reason: null, access: paid ? 'pago' : 'libre', scope, rank};
   }
 
+  /**
+   * ¿Se muestra al usuario? Solo documentos del modelo y, si hay generación, de sus
+   * años (en el título o la URL); nunca tiendas ni muros de pago, que no se pueden leer.
+   */
+  function isOwnModelDocument(cls, id = {}) {
+    if (!cls?.keep || cls.access === 'pago') return false;
+    return id.yearRange && id.yearRange[0] != null ? cls.scope === 'generación' : true;
+  }
+
+  /**
+   * Texto completo legible de una página, en su orden original: sin enlaces, imágenes,
+   * menús ni avisos de tienda. Conserva los encabezados como líneas propias.
+   */
+  function readableText(raw, max = 20000) {
+    const out = [];
+    let n = 0;
+    for (let l of String(raw || '')
+      .replace(/!\[[^\]]*\]\([^)]*\)/g, ' ')
+      .replace(/\[([^\]]*)\]\([^)]*\)/g, '$1')
+      .replace(/data:[^\s)]+/g, ' ')
+      .split(/\n+/)) {
+      l = l.replace(/^[>*\-\s|]+/, '').replace(/^#+\s*/, '').replace(/\s+/g, ' ').trim();
+      if (l.length < 3 || SHOP_TEXT.test(l) || /cookie|skip to|log ?in|sign ?in|newsletter|privacy|datenschutz|impressum|javascript|copyright ©|all rights reserved/i.test(l)) continue;
+      if (/^[\W\d_]+$/.test(l)) continue;
+      if (out[out.length - 1] === l) continue;
+      if (n + l.length > max) break;
+      out.push(l);
+      n += l.length + 1;
+    }
+    return out.join('\n');
+  }
+
+  /** Nombres con que suele aparecer la marca en documentos ("VW" por Volkswagen). */
+  function brandNames(brand) {
+    const bk = brandKey(brand);
+    return bk ? [bk, ...(BRAND_SHORT[bk] || [])] : [];
+  }
+
   /** Clave para detectar el mismo documento servido desde varios espejos. */
   function documentKey(title) {
     return norm(title).replace(/\b(pdf|download|descargar|manual|manuals?)\b/g, ' ').replace(/\s+/g, ' ').trim();
@@ -670,6 +708,6 @@
     cylindersText, displacementCc, engineCode, valves, provenance, shortEngineName, buildMakeIndex,
     yearsText, generationCoversYear, searchGenerations, yearOptions, engineSummary, engineOptions,
     engineSheet, vehicleIdentity, deepSearchQueries, documentMatch, manualEngine,
-    classifyDocument, documentKey, cleanExcerpt,
+    classifyDocument, documentKey, cleanExcerpt, isOwnModelDocument, readableText, brandNames,
   };
 });
