@@ -63,8 +63,12 @@ WEB = [  # (título, url, contenido bruto) — reales salvo el cuerpo, abreviado
 ARCHIVE = [
     # Completo y libre (ficticio, con la forma de los de la colección "manuals").
     {'identifier': 'vw-golf-iii-1992-1997-workshop-manual', 'title': 'VW Golf III 1992-1997 Workshop Manual (all engines)', 'description': 'Complete workshop manual Golf III'},
-    # Real: Haynes Golf & Vento 92-96, libro en préstamo (298 págs).
+    # Real: Haynes Golf & Vento 92-96, libro en préstamo (298 págs): manual de servicio, fuera.
     {'identifier': 'vwgolfvento9296s0000john', 'title': 'VW Golf and Vento (92-96) Service and Repair Manual', 'description': 'Haynes'},
+    # Ficticio: manual técnico en préstamo.
+    {'identifier': 'vwgolf3rlf0000vw', 'title': 'VW Golf III 1992-1997 Reparaturleitfaden', 'description': 'Werkstatthandbuch Golf III'},
+    # Ficticio: título neutro, pero la portada es de un Haynes.
+    {'identifier': 'golf3-repair-scan', 'title': 'VW Golf III 1993 Repair manual', 'description': 'Golf III'},
     {'identifier': 'manualzz-id-1092253', 'title': 'Volkswagen 1995 Volkswagen Golf III GL Repair manual', 'description': 'Golf III repair manual'},
     {'identifier': 'manualzilla-id-7410735', 'title': 'Volkswagen 1995 Volkswagen Golf III GL Repair manual', 'description': 'Golf III repair manual'},
     {'identifier': 'golf3-owners-1995', 'title': "Volkswagen Golf 1995 Owner's Manual", 'description': 'Golf III owners manual repair maintenance'},
@@ -110,8 +114,13 @@ def route(r):
         meta = {
             'vw-golf-iii-1992-1997-workshop-manual': ({'imagecount': '640'}, [{'name': 'golf3.pdf', 'size': '98000000'}]),
             'vwgolfvento9296s0000john': ({'imagecount': '298', 'access-restricted-item': 'true'}, [{'name': 'x.pdf', 'size': '37000000', 'private': 'true'}, {'name': 'x_encrypted.pdf', 'size': '37000000'}]),
+            'vwgolf3rlf0000vw': ({'imagecount': '420', 'access-restricted-item': 'true'}, [{'name': 'y.pdf', 'size': '52000000', 'private': 'true'}, {'name': 'y_encrypted.pdf', 'size': '52000000'}]),
+            'golf3-repair-scan': ({'imagecount': '320'}, [{'name': 'scan.pdf', 'size': '61000000'}, {'name': 'scan_djvu.txt', 'size': '900000'}]),
         }.get(ident, ({}, [{'name': ident + '.pdf', 'size': '477394'}]))
         return r.fulfill(status=200, body=json.dumps({'server': 'ia800000.us.archive.org', 'dir': '/1/items/' + ident, 'metadata': {'title': ident, **meta[0]}, 'files': meta[1]}), headers=cors)
+    if url.startswith('https://archive.org/download/golf3-repair-scan/scan_djvu.txt'):
+        state['cover'] = r.request.headers.get('range')
+        return r.fulfill(status=200, body='VW Golf & Jetta\nService and Repair Manual\n\u00a9 Haynes Publishing 1997', headers=cors)
     if url.startswith('https://ia800000.us.archive.org/fulltext/inside.php'):
         from urllib.parse import parse_qs as pq
         qs = pq(urlparse(url).query)
@@ -158,7 +167,9 @@ with sync_playwright() as p:
     check('orden por relevancia (rangos no decrecientes)', [c['r'] for c in cs] == sorted(c['r'] for c in cs), [(c['r'], c['t'][:30]) for c in cs])
     check('primero el manual completo de acceso libre', bool(cs) and cs[0]['t'].startswith('VW Golf III 1992-1997 Workshop Manual') and '640 págs · manual completo' in cs[0]['t'], titles[:2])
     lend = page.locator('#rcManualResults > details[data-rc-lending]')
-    lend_ok = lend.count() == 1 and 'Golf and Vento' in lend.text_content() and lend.locator('a.rc-borrow').count() == 1 and lend.locator('iframe').count() == 0
+    check('fuera los manuales de servicio (Haynes en el título)', not any('Vento' in t for t in titles) and page.locator('#rcManualResults', has_text='Golf and Vento').count() == 0, titles)
+    check('fuera los manuales de servicio (Haynes en la portada)', not any('1993 Repair manual' in t for t in titles) and state.get('cover') == 'bytes=0-6000', (titles, state.get('cover')))
+    lend_ok = lend.count() == 1 and 'Reparaturleitfaden' in lend.text_content() and lend.locator('a.rc-borrow').count() == 1 and lend.locator('iframe').count() == 0
     check('manual completo en préstamo, detrás y con botón de préstamo', lend_ok and cs[0]['t'] != lend.locator('summary').text_content(), titles)
     frag = page.locator('.rc-frag-box')
     check('el extracto de 17 páginas va a «Extractos»', frag.locator('details', has_text='Golf III GL').count() == 1 and not any('Golf III GL' in t for t in titles), titles)

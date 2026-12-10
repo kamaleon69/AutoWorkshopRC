@@ -23,26 +23,26 @@ test('Golf III: descarta otra generación, otro modelo y anuncios', () => {
 });
 
 test('Golf III: tiendas y muros de pago se conservan marcados como de pago', () => {
-  assert.equal(keep(golf, '1991 VOLKSWAGEN Golf III 3 Doors OEM Service and Repair ...', 'https://factorymanuals.net/products/1991-volkswagen-golf-iii-3-doors-oem', 'Item added to your cart').access, 'pago');
-  assert.equal(keep(golf, '1995 Volkswagen Golf Mk3 Download Service & Repair Manual', 'https://www.emanuals.com/1995-volkswagen-golf-mk3-download.html', 'Upgrade to download, save, and use offline').access, 'pago');
-  assert.equal(keep(golf, 'Volkswagen Golf Mk3 5-door 1995 Service and Repair Manual', 'https://manualdetaller.com/en/products/manual-golf-mk3-1995').access, 'pago');
-  const free = keep(golf, 'Volkswagen Golf Workshop, Service & Repair Manuals – Free Haynes Alternative', 'https://workshop-manuals.com/volkswagen/golf');
+  assert.equal(keep(golf, '1991 VOLKSWAGEN Golf III 3 Doors OEM Workshop Repair ...', 'https://factorymanuals.net/products/1991-volkswagen-golf-iii-3-doors-oem', 'Item added to your cart').access, 'pago');
+  assert.equal(keep(golf, '1995 Volkswagen Golf Mk3 Download Workshop Manual', 'https://www.emanuals.com/1995-volkswagen-golf-mk3-download.html', 'Upgrade to download, save, and use offline').access, 'pago');
+  assert.equal(keep(golf, 'Volkswagen Golf Mk3 5-door 1995 Workshop Manual', 'https://manualdetaller.com/en/products/manual-golf-mk3-1995').access, 'pago');
+  const free = keep(golf, 'Volkswagen Golf Workshop Manuals – Free Online', 'https://workshop-manuals.com/volkswagen/golf');
   assert.deepEqual([free.access, free.scope], ['libre', 'genérico']);
   assert.ok(free.rank > keep(golf, 'Volkswagen 1995 Volkswagen Golf III GL Repair manual', arch('x')).rank, 'lo genérico va detrás');
 });
 
 test('Clio 2006–2009: el Haynes 2001–2005 es la generación anterior', () => {
-  assert.match(keep(clio, 'Renault Clio Petrol and Diesel Service and Repair Manual: 2001 to 2005 (Haynes Service and Repair Ma', arch('isbn_9781844257447')).reason, /2001–2005/);
+  assert.match(keep(clio, 'Renault Clio Petrol and Diesel Workshop Manual: 2001 to 2005', arch('isbn_9781844257447')).reason, /2001–2005/);
   assert.equal(keep(clio, 'Renault 2012 Clio User\'s Manual', arch('manualzilla-id-6987275')).keep, false);
 });
 
 test('BMW Serie 3 2002–2005: E36 y 2015 fuera; E90 2005–2010 solo parcial', () => {
-  assert.equal(keep(bmw, 'BMW E 36 3 Series Service Manual ( 1992 1998) EN', arch('bmw-e-36-3-series-service-manual-1992-1998-en')).keep, false);
-  assert.equal(keep(bmw, 'Car Service Manuals: bmw 2015-3_series', arch('car-service-manuals-bmw-2015-3_series')).keep, false);
+  assert.equal(keep(bmw, 'BMW E 36 3 Series Repair Manual ( 1992 1998) EN', arch('bmw-e-36-3-series-repair-manual-1992-1998-en')).keep, false);
+  assert.equal(keep(bmw, 'Car Repair Manuals: bmw 2015-3_series', arch('car-repair-manuals-bmw-2015-3_series')).keep, false);
   assert.equal(keep(bmw, 'Chilton European service manual : Audi, BMW, Mercedes-Benz, MINI, Saab, Volkswagen, Volvo', arch('chiltoneuropeans0000unse')).keep, false);
-  const e90 = keep(bmw, 'BMW 3 Series ( E 90, E 91, E 92, E 93) Service Manual 2005 2010', arch('bmw-3-series-e-90-service-manual-2005-2010'));
+  const e90 = keep(bmw, 'BMW 3 Series ( E 90, E 91, E 92, E 93) Repair Manual 2005 2010', arch('bmw-3-series-e-90-repair-manual-2005-2010'));
   assert.deepEqual([e90.keep, e90.scope], [true, 'parcial']);
-  assert.equal(keep(bmw, 'BMW 3 Series Service Manual', arch('manualzilla-id-6010938')).scope, 'genérico');
+  assert.equal(keep(bmw, 'BMW 3 Series Repair Manual', arch('manualzilla-id-6010938')).scope, 'genérico');
 });
 
 test('Ibiza 2002–2006: intervalos de dos cifras estilo Haynes', () => {
@@ -55,7 +55,7 @@ test('Corolla 2002–2004: descarta manuales de 1968 a 1997', () => {
   for (const t of ['Toyota Corolla, 1968-1983 shop manual', 'Toyota+ Corolla+ 1984+thru+ 1992+ Repair+ Manual',
     "Chilton's Toyota Corolla 1988-97 repair manual", 'Toyota Corolla and Geo Prizm 1993 thru 1996 Automotive Repair Manual',
     '1983 Toyota Corolla GTS Repair Manual']) assert.equal(keep(corolla, t, arch('x')).keep, false, t);
-  assert.equal(keep(corolla, 'Toyota Corolla owners workshop manual', arch('toyotacorollaown00hayn')).scope, 'genérico');
+  assert.equal(keep(corolla, 'Toyota Corolla workshop manual', arch('toyotacorollawork')).scope, 'genérico');
 });
 
 test('sin generación seleccionada no se filtra por años', () => {
@@ -114,4 +114,16 @@ test('manuales completos frente a extractos (casos reales de archive.org)', () =
   const free742 = C.manualRank('completo', {pages: 742}), free298 = C.manualRank('completo', {pages: 298});
   const partial = C.manualRank('parcial', {pages: 60}), lend = C.manualRank('completo', {pages: 742, lending: true});
   assert.ok(free742 < free298 && free298 < partial && partial < lend, [free742, free298, partial, lend].join());
+});
+
+test('manuales de servicio (Haynes, Chilton, "Service and Repair") fuera; los técnicos se quedan', () => {
+  for (const t of ['VW Golf and Vento (92-96) Service and Repair Manual', 'Volkswagen Golf Mk3 1995 Service & Repair Manual',
+    'Volkswagen Golf III Service Manual 1992-1997', "Chilton's Volkswagen Golf 1993-97 repair manual", 'Haynes VW Golf 1992-1997',
+    "VW Golf III So wird's gemacht", 'Manual de servicio Volkswagen Golf III 1993'])
+    assert.match(keep(golf, t, arch('x')).reason, /manual de servicio/, t);
+  for (const t of ['Volkswagen Golf III 1992-1997 Reparaturleitfaden Motor', 'Volkswagen Golf III Werkstatthandbuch 1993',
+    'Volkswagen Golf III 1995 workshop manual', 'Manual de taller Volkswagen Golf III 1994'])
+    assert.equal(keep(golf, t, arch('x')).keep, true, t);
+  assert.ok(C.isServiceManual('VW Golf & Jetta Service and Repair Manual\n© Haynes Publishing 1997'), 'portada');
+  assert.ok(!C.isServiceManual('Reparaturleitfaden Golf 1992 ➤ 4-Zyl. Einspritzmotor Mechanik'));
 });
