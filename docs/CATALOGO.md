@@ -155,6 +155,21 @@ Probado contra los servicios reales desde la web publicada el 10-12-2026 con sei
 
 Orden de las tarjetas: PDF de la generación → web libre de la generación. Las búsquedas en archive.org bajan de 18 a 12 consultas.
 
+**Tamaño del manual y fuentes no oficiales (V2.72).**
+- **Páginas y tamaño.** `RCCatalog.manualKind` decide si un documento es técnico, de servicio o dudoso:
+  - Haynes, Chilton, Clymer, So wird's gemacht…: de servicio siempre.
+  - Título «Service Manual» o «Service and Repair»: de servicio salvo que tenga ≥ 500 págs (o ≥ 80 MB si no constan páginas), tamaño propio de un manual de fábrica como Bentley.
+  - Reparaturleitfaden, Werkstatthandbuch, factory, Revue Technique, esquemas eléctricos…: técnico aunque sea corto.
+  - El resto con < 150 págs (o < 20 MB): «posible manual de servicio». Se muestra, pero detrás de los técnicos, y lo indica la tarjeta.
+  - Se aplica en archive.org (páginas y MB del metadato) y en los PDF de la web (páginas con pdf.js).
+- **Blogs, foros y documentos de usuarios.**
+  - Dos búsquedas web más: una limitada a blogs y sitios de documentos (Blogspot, WordPress, Scribd, Yumpu, Issuu, DocPlayer, PDFCoffee, Studylib, Calaméo, Google Drive, foros) y otra con «pdf blog forum descargar».
+  - De cada página del modelo se siguen hasta 16 enlaces, incluidos los externos a Google Drive, Google Docs, Scribd, Yumpu, Issuu y PDF.
+  - Cada documento se muestra **dentro de la web** con el visor del propio servicio (por ejemplo `drive.google.com/file/d/ID/preview`). Un PDF externo que no se puede descargar por CORS se ve con el visor de Google.
+  - Pasan los mismos filtros: modelo, años, manual de taller, no de servicio. Llevan la etiqueta «No oficial · servicio · enlazado en blog» y van detrás de los oficiales.
+  - En 02, si el manual de 01 es uno de estos visores, no se puede buscar dentro desde la app: se muestra el documento con el término a buscar en su lupa.
+  - Mega, MediaFire o Dropbox no se pueden mostrar incrustados y no se usan.
+
 **Solo manuales técnicos (V2.71).**
 - Se descartan los manuales de servicio para aficionados: Haynes, Chilton, Clymer, «Service (and Repair) Manual», «Service Manual», «manual de servicio», «So wird's gemacht» y «Jetzt helfe ich mir selbst» (`RCCatalog.isServiceManual`). Se comprueba el título, la ruta, la descripción, la editorial y, en archive.org, **el texto de la portada** (primeros 6 KB de `_djvu.txt`), porque hay escaneos con título neutro que son un Haynes.
 - Se buscan y se aceptan los técnicos: workshop manual, factory/technical manual, Reparaturleitfaden, Werkstatthandbuch, Selbststudienprogramm, manual de taller, manuel de réparation, Revue Technique.
@@ -192,10 +207,10 @@ Orden de las tarjetas: PDF de la generación → web libre de la generación. La
 ## 9. Pruebas
 
 ```bash
-npm install && npm test                      # 49 pruebas unitarias (jsdom para el lector de Wikipedia) con fixtures y resultados reales
+npm install && npm test                      # 50 pruebas unitarias (jsdom para el lector de Wikipedia) con fixtures y resultados reales
 node tests/search-regression.mjs             # regresión existente de RC DeepSearch
 python3 tests/e2e_selector.py /tmp/vmm       # selector: 38 comprobaciones en Chromium (requiere playwright)
-python3 tests/e2e_manual_search.py /tmp/vmm <pdfjs-dist>  # buscador y 02: 33 comprobaciones (pdfjs-dist 3.11.174 opcional, para probar el visor)
+python3 tests/e2e_manual_search.py /tmp/vmm <pdfjs-dist>  # buscador y 02: 38 comprobaciones (pdfjs-dist 3.11.174 opcional, para probar el visor)
 ```
 
 Los fixtures de `tests/fixtures/` son extractos sin modificar del commit `ad1d976` (ODbL 1.0).

@@ -127,3 +127,17 @@ test('manuales de servicio (Haynes, Chilton, "Service and Repair") fuera; los t�
   assert.ok(C.isServiceManual('VW Golf & Jetta Service and Repair Manual\n© Haynes Publishing 1997'), 'portada');
   assert.ok(!C.isServiceManual('Reparaturleitfaden Golf 1992 ➤ 4-Zyl. Einspritzmotor Mechanik'));
 });
+
+test('manual técnico o de servicio también por páginas y tamaño', () => {
+  const k = x => C.manualKind(x).kind;
+  assert.equal(k({title: 'VW Golf III Service Manual', pages: 300}), 'servicio');
+  assert.equal(k({title: 'Bentley VW Golf GTI Jetta Service Manual 1993-1999', pages: 900}), 'técnico', 'manual de fábrica: muy extenso');
+  assert.equal(k({title: 'Golf III Service Manual', megabytes: 120}), 'técnico');
+  assert.equal(k({title: 'Golf III Service Manual', megabytes: 25}), 'servicio');
+  assert.equal(k({title: 'Haynes VW Golf', pages: 900}), 'servicio', 'Haynes nunca');
+  assert.equal(k({title: 'Golf III Reparaturleitfaden Motor', pages: 60}), 'técnico', 'técnico aunque sea corto');
+  assert.equal(k({title: 'Golf III repair manual', pages: 90}), 'dudoso');
+  assert.equal(k({title: 'Golf III repair manual', pages: 640}), 'técnico');
+  assert.equal(keep(golf, 'VW Golf III 1993 Service Manual', arch('x')).keep, false, 'sin tamaño: servicio');
+  assert.equal(C.classifyDocument({title: 'VW Golf III 1993 Service Manual', url: arch('x')}, golf, {pages: 820}).keep, true, 'con 820 págs: técnico');
+});

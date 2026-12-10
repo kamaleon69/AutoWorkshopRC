@@ -597,22 +597,45 @@
    * Devuelve {keep, reason, access:'libre'|'pago', scope:'generación'|'genérico', rank}.
    */
   /**
-   * Manuales de servicio para aficionados (Haynes, Chilton, Clymer, "Service and Repair
-   * Manual", "So wird's gemacht"…): no son documentación técnica de taller y se descartan.
-   * Sirve para títulos, rutas y el texto de la portada.
+   * ¿Manual técnico o de servicio? Los de servicio (Haynes, Chilton, "Service Manual"…)
+   * suelen ser más cortos que los técnicos de fábrica, así que también cuenta el tamaño:
+   *  - Series para aficionados (Haynes, Chilton, Clymer, So wird's gemacht…): servicio siempre.
+   *  - Título "service manual" / "service and repair": servicio, salvo ≥ 500 págs (o ≥ 80 MB sin
+   *    páginas), tamaño propio de un manual de fábrica (Bentley, BMW…).
+   *  - Términos técnicos (Reparaturleitfaden, Werkstatthandbuch, factory, revue technique…): técnico.
+   *  - Resto: < 150 págs (o < 20 MB) → "dudoso" (posible manual de servicio); si no, técnico.
+   * Devuelve {kind:'técnico'|'servicio'|'dudoso', reason}.
    */
-  const SERVICE_MANUAL = /\bservice\s*(?:&|and|\+)\s*repair\b|\bservice\s+manuals?\b|\bservice\s+guide\b|\bmanual(?:es)?\s+de\s+servicio\b|\bhaynes\b|\bchilton'?s?\b|\bclymer\b|\bowners?'?\s+workshop\s+manual|\bmanuel\s+de\s+service\b|\bmanuale\s+(?:di\s+)?servizio\b|\bso\s+wird'?s?\s+gemacht\b|jetzt\s+helfe\s+ich\s+mir\s+selbst/i;
-  function isServiceManual(text) {
-    return SERVICE_MANUAL.test(String(text || '').replace(/[_-]+/g, ' '));
+  const DIY_SERIES = /\bhaynes\b|\bchilton'?s?\b|\bclymer\b|\bowners?'?\s+workshop\s+manual|\bso\s+wird'?s?\s+gemacht\b|jetzt\s+helfe\s+ich\s+mir\s+selbst|\bautobooks?\b|\bgregory'?s\s+(?:service|workshop)/i;
+  const SERVICE_TITLE = /\bservice\s*(?:&|and|\+)\s*repair\b|\bservice\s+manuals?\b|\bservice\s+guide\b|\bmanual(?:es)?\s+de\s+servicio\b|\bmanuel\s+de\s+service\b|\bmanuale\s+(?:di\s+)?servizio\b/i;
+  const TECH_TITLE = /reparaturleitfaden|werkstatthandbuch|selbststudienprogramm|\bfactory\b|technical\s+manual|revue\s+technique|manual\s+de\s+taller|manuel\s+(?:d.atelier|de\s+r[eé]paration)|\belsa\s?win\b|stromlaufpl[aä]n|wiring\s+diagrams?|esquemas?\s+el[eé]ctricos?/i;
+  function manualKind({title = '', text = '', pages = 0, megabytes = 0} = {}) {
+    const s = (String(title || '') + ' ' + String(text || '')).replace(/[_-]+/g, ' ');
+    const n = Number(pages) || 0, mb = Number(megabytes) || 0;
+    const size = n ? n + ' págs' : mb ? (mb < 1 ? mb.toFixed(1).replace('.', ',') : Math.round(mb)) + ' MB' : '';
+    if (DIY_SERIES.test(s)) return {kind: 'servicio', reason: 'manual de servicio (Haynes, Chilton…), no es documentación técnica'};
+    if (SERVICE_TITLE.test(s)) {
+      if (n >= 500 || (!n && mb >= 80)) return {kind: 'técnico', reason: null};
+      return {kind: 'servicio', reason: 'manual de servicio' + (size ? ' (' + size + ', menos que un manual técnico de fábrica)' : '') + ', no es documentación técnica'};
+    }
+    if (TECH_TITLE.test(s)) return {kind: 'técnico', reason: null};
+    if (n ? n < 150 : mb ? mb < 20 : true) return {kind: 'dudoso', reason: size ? 'pocas páginas (' + size + '): posible manual de servicio' : 'sin tamaño conocido'};
+    return {kind: 'técnico', reason: null};
+  }
+  function isServiceManual(text, size = {}) {
+    return manualKind({text, ...size}).kind === 'servicio';
   }
 
-  function classifyDocument({title = '', url = '', snippet = '', body = ''} = {}, id = {}) {
+  function classifyDocument({title = '', url = '', snippet = '', body = ''} = {}, id = {}, size = {}) {
     let host = '';
     try { host = new URL(url).hostname.replace(/^www\./, ''); } catch { host = ''; }
     const t = docTokens(title, url);
     if (MARKETPLACE.test(host) || MARKET_TEXT.test(title)) return {keep: false, reason: 'anuncio o subasta'};
     if (NOT_REPAIR.test(title) || NOT_REPAIR.test(t.path)) return {keep: false, reason: 'no es manual de reparación (usuario, accesorios o catálogo)'};
-    if (isServiceManual(title) || isServiceManual(t.path)) return {keep: false, reason: 'manual de servicio (Haynes, Chilton…), no es documentación técnica'};
+    for (const s of [title, t.path]) {
+      const k = manualKind({title: s, ...size});
+      if (k.kind === 'servicio') return {keep: false, reason: k.reason};
+    }
 
     const model = norm(String(id.model || '').split('/')[0]);
     if (model) {
@@ -910,7 +933,7 @@
     cylindersText, displacementCc, engineCode, valves, provenance, shortEngineName, buildMakeIndex,
     yearsText, generationCoversYear, searchGenerations, yearOptions, engineSummary, engineOptions,
     engineSheet, vehicleIdentity, deepSearchQueries, documentMatch, manualEngine,
-    classifyDocument, isServiceManual, documentKey, cleanExcerpt, isOwnModelDocument, readableText, brandNames, manualCompleteness, manualRank,
+    classifyDocument, isServiceManual, manualKind, documentKey, cleanExcerpt, isOwnModelDocument, readableText, brandNames, manualCompleteness, manualRank,
     wikiModelName, parsePeriod, parseWikiEngineTables, matchWikiEngines, wikiEngineFacts,
   };
 });
