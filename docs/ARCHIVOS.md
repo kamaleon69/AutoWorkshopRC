@@ -11,7 +11,8 @@ Desplegable «RC Files · Archivos del vehículo», debajo del garaje. Todo se p
 | Word `.docx` | mammoth 1.8.0 (solo texto) |
 | Texto, HTML, CSV, JSON | Lectura directa |
 | Fotos (JPG, PNG, WebP, GIF, BMP, TIFF) | OCR opcional con Tesseract.js 5.1.1 (español, inglés y alemán) |
-| RAR, 7z, tar, .doc, .xls, HEIC… | **No admitidos**: se avisa y se pide descomprimirlos o convertirlos (p. ej. a ZIP o PDF) |
+| RAR (v4 y v5), 7z, tar | Se descomprimen en el navegador con libarchive.js 2.0.2 (WebAssembly, licencia BSD/MIT, copia en `vendor/libarchive/`, se carga solo al necesitarla). Si están dañados o tienen contraseña, se avisa |
+| .doc, .xls, HEIC… | **No admitidos**: se avisa y se pide convertirlos (p. ej. a PDF) |
 
 ## Qué hace
 
@@ -44,3 +45,13 @@ Desplegable «RC Files · Archivos del vehículo», debajo del garaje. Todo se p
 
 - `node --test tests/files.test.mjs`
 - `python3 tests/e2e_importador.py <clon vehicle-makes-models> <node_modules con jszip, mammoth, pdf-lib y pdfjs-dist@3.11.174>` (24 comprobaciones; el OCR se sustituye por un doble de prueba)
+
+
+## Documentos descargados de blogs y foros (V2.73)
+
+El buscador de 01 también descarga los documentos enlazados en blogs y foros que no se pueden ver incrustados y los mete aquí:
+- **Mega:** se descargan y se descifran en el navegador (AES-CTR con la clave del enlace, que nunca sale del navegador).
+- **MediaFire, Dropbox, Google Drive y PDF/ZIP/RAR de blogs sin CORS:** pasan por `/api/file` del Worker opcional de Cloudflare. Ese Worker solo atiende a la propia web, solo a esos servicios o extensiones, nunca devuelve páginas HTML y admite como máximo 150 MB.
+- Si el Worker no está disponible, el documento se omite y se explica en «Detalles de la búsqueda».
+- Los archivos descargados aparecen en la lista de RC Files con su origen. En 01 salen como «No oficial · descargado de …», no como «Tus archivos». 02 busca dentro de ellos igual que en los tuyos.
+- Como máximo se descargan 3 documentos por búsqueda. Si 01 muestra un Google Drive incrustado, 02 lo descarga al buscar una reparación para poder mirar dentro.

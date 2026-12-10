@@ -6,6 +6,8 @@ Simula Tavily y archive.org con títulos y URLs REALES obtenidos el 10-12-2026 d
 web publicada (Golf 3 Doors 1991, 1.9 TDI). El resto de servicios externos se bloquea.
 """
 import functools
+import io
+import zipfile
 import http.server
 import json
 import re
@@ -34,6 +36,33 @@ def make_pdf():
 
 
 PDF = make_pdf()
+
+
+def make_pdf_text(lines):
+    from io import BytesIO
+    from reportlab.pdfgen import canvas
+    buf = BytesIO()
+    c = canvas.Canvas(buf)
+    for l in lines:
+        c.drawString(72, 760, l)
+        c.showPage()
+    c.save()
+    return buf.getvalue()
+
+
+# Mega: PDF cifrado con AES-CTR como en mega.nz (clave de 32 bytes en el enlace).
+import base64, os
+from cryptography.hazmat.primitives.ciphers import Cipher, algorithms, modes
+MEGA_PDF = make_pdf_text([f'VW Golf III 1993 Reparaturleitfaden Zahnriemen Seite {n}' for n in range(1, 13)])
+_k = os.urandom(32)
+_key = bytes(a ^ b for a, b in zip(_k[:16], _k[16:]))
+MEGA_ENC = Cipher(algorithms.AES(_key), modes.CTR(_k[16:24] + bytes(8))).encryptor().update(MEGA_PDF)
+MEGA_URL = 'https://mega.nz/file/AbCd1234#' + base64.urlsafe_b64encode(_k).decode().rstrip('=')
+# MediaFire (vía el Worker): ZIP con un PDF de esquemas.
+_zb = io.BytesIO()
+with zipfile.ZipFile(_zb, 'w') as _z:
+    _z.writestr('Golf3/Stromlaufplan Golf III.pdf', make_pdf_text(['VW Golf III Stromlaufplan Zahnriemen Relais'] * 3))
+MF_ZIP = _zb.getvalue()
 handler = functools.partial(http.server.SimpleHTTPRequestHandler, directory=str(ROOT))
 handler.log_message = lambda *a: None
 server = http.server.ThreadingHTTPServer(('127.0.0.1', 0), handler)
@@ -64,6 +93,9 @@ WEB = [  # (título, url, contenido bruto) — reales salvo el cuerpo, abreviado
      '[Ver en Scribd](https://www.scribd.com/document/123456789/Golf-III-taller)'),
     ('Manual de taller VW Golf II 1983-1991 PDF', 'https://otroblog.blogspot.com/golf-ii.html',
      'Manual de taller del Golf II 1983-1991. Desmontaje y montaje.\n[Descargar](https://drive.google.com/file/d/9ZyXwVuTsRqPoNmLkJiH/view)'),
+    ('Descargas manual taller VW Golf III 1991-1997', 'https://foro-golf3.wordpress.com/descargas-taller',
+     'Manual de taller del Golf III (1991-1997) compartido por los socios del foro. Desmontaje y montaje, pares de apriete.\n'
+     f'[Mega]({MEGA_URL})\n[MediaFire](https://www.mediafire.com/file/abc123xyz/golf3.zip/file)'),
     ('VW Golf III 1991-1997 Reparaturleitfaden Zahnriemen (PDF)', 'https://docs.example.org/golf3-zahnriemen.pdf',
      'VW Golf III Reparaturleitfaden Zahnriemen Ausbau Einbau Anzugsdrehmoment 1993'),
 ]
@@ -108,6 +140,19 @@ def route(r):
             return r.fulfill(status=200, body=json.dumps({'results': []}), headers=cors)
         res = [{'title': t, 'url': u, 'content': raw[:200], 'raw_content': raw} for t, u, raw in WEB]
         return r.fulfill(status=200, body=json.dumps({'results': res}), headers=cors)
+    if url == 'https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js' and PDFJS:
+        return r.fulfill(status=200, body=(PDFJS.parent / 'jszip' / 'dist' / 'jszip.min.js').read_bytes(), headers={'content-type': 'text/javascript', 'access-control-allow-origin': '*'})
+    if url.startswith('https://g.api.mega.co.nz/cs'):
+        state['mega_api'] = r.request.post_data
+        return r.fulfill(status=200, body=json.dumps([{'s': len(MEGA_ENC), 'g': 'https://gfs270n100.userstorage.mega.co.nz/dl/xyz', 'at': 'x'}]), headers=cors)
+    if url.startswith('https://gfs270n100.userstorage.mega.co.nz/dl/'):
+        return r.fulfill(status=200, body=MEGA_ENC, headers={'access-control-allow-origin': '*', 'content-type': 'application/octet-stream'})
+    if url.startswith('https://autoworkshoprc.rogercespe69.workers.dev/api/file'):
+        target = parse_qs(urlparse(url).query)['url'][0]
+        state.setdefault('proxy', []).append(target)
+        if 'mediafire.com' in target:
+            return r.fulfill(status=200, body=MF_ZIP, headers={'access-control-allow-origin': '*', 'access-control-expose-headers': 'X-RC-Filename, Content-Length', 'x-rc-filename': 'golf3.zip', 'content-type': 'application/octet-stream'})
+        return r.fulfill(status=404, body='{"error":"not found"}', headers=cors)
     if url == 'https://docs.example.org/golf3-zahnriemen.pdf':
         return r.fulfill(status=200, body=PDF, headers={'access-control-allow-origin': '*', 'content-type': 'application/pdf'})
     if url.startswith('https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/') and PDFJS:
@@ -187,6 +232,15 @@ with sync_playwright() as p:
     page.wait_for_timeout(300)
     check('pulsar un «No oficial» lo muestra en el visor de 01', page.locator('#rcManualView iframe.rc-viewer').get_attribute('src') in srcs and 'no oficial' in page.locator('#rcManualView').inner_text().lower(), page.locator('#rcManualView').inner_text()[:200])
     page.evaluate("rcCat.manualPinned=false;rcPickBest()")
+    page.wait_for_function("[...document.querySelectorAll('#rcManualResults details')].filter(d=>/descargado de/.test(d.textContent)).length>=2", timeout=60000)
+    dl = page.eval_on_selector_all('#rcManualResults details', "els=>els.filter(d=>/descargado de/.test(d.textContent)).map(d=>d.querySelector('summary').textContent)")
+    check('Mega: descargado, descifrado y mostrado', any('MEGA' in t for t in dl) and 'AbCd1234' in (state.get('mega_api') or ''), dl)
+    check('MediaFire: descargado por el Worker, ZIP descomprimido', any('MediaFire' in t for t in dl) and any('mediafire' in x for x in state.get('proxy', [])), (dl, state.get('proxy')))
+    names = page.evaluate("rcFiles.items.filter(i=>i.origin).map(i=>i.name+'|'+(i.numPages||0))")
+    check('los descargados pasan por RC Files (PDF leído)', any(n.startswith('Stromlaufplan Golf III.pdf|3') for n in names) and any(n.endswith('.pdf|12') for n in names), names)
+    check('los descargados no salen como «Tus archivos»', page.locator('#rcManualResults summary', has_text='Tus archivos').count() == 0)
+    n = page.evaluate("(async()=>{const c=[...document.querySelectorAll('#rcManualResults details[data-rc-unofficial]')].find(d=>d.querySelector('iframe[data-rc-download]'));const src=rcCardSource(c);const h=await rcFindInSource(src,[{lang:'en',term:'timing belt',level:'componente'}]);return [src.download,h.length]})()")
+    check('02 con un Drive: intenta descargarlo para buscar dentro', n[0] and 'drive.google.com' in n[0] and n[0] in state.get('proxy', []), (n, state.get('proxy')))
     check('blog de otra generación (Golf II) fuera', not any('9ZyXwVuTsRqPoNmLkJiH' in x for x in srcs))
     check('los no oficiales van detrás de los oficiales', cs[0]['t'].startswith('VW Golf III 1992-1997 Workshop Manual'))
     lend_ok = lend.count() == 1 and 'Reparaturleitfaden' in lend.text_content() and lend.locator('a.rc-borrow').count() == 1 and lend.locator('iframe').count() == 0

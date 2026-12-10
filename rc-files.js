@@ -18,12 +18,13 @@
 
   const KINDS = [
     ['zip', /\.(zip)$/i, /zip/],
+    ['archive', /\.(rar|7z|tar|tgz|tar\.gz|tar\.bz2|tar\.xz)$/i, /x-rar|vnd\.rar|x-7z|x-tar/],
     ['pdf', /\.pdf$/i, /pdf/],
     ['docx', /\.docx$/i, /officedocument\.wordprocessingml/],
     ['text', /\.(txt|md|csv|log|html?|xml|json)$/i, /^text\//],
     ['image', /\.(jpe?g|png|webp|gif|bmp|tiff?)$/i, /^image\/(jpeg|png|webp|gif|bmp|tiff)/],
   ];
-  const UNSUPPORTED = /\.(rar|7z|tar|gz|tgz|bz2|xz|doc|xls|xlsx|ppt|pptx|heic|heif|dwg)$/i;
+  const UNSUPPORTED = /\.(gz|bz2|xz|doc|xls|xlsx|ppt|pptx|heic|heif|dwg)$/i;
 
   function fileKind(name, type = '') {
     for (const [k, re, mime] of KINDS) if (re.test(name) || (type && mime.test(type))) return k;

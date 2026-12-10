@@ -10,7 +10,9 @@ test('tipos de archivo y basura de ZIP', () => {
   assert.equal(F.fileKind('foto.JPG'), 'image');
   assert.equal(F.fileKind('x', 'application/pdf'), 'pdf');
   assert.equal(F.fileKind('ficha.docx'), 'docx');
-  assert.equal(F.fileKind('manual.rar'), 'unsupported');
+  assert.equal(F.fileKind('manual.rar'), 'archive');
+  assert.equal(F.fileKind('manual.7z'), 'archive');
+  assert.equal(F.fileKind('manual.xls'), 'unsupported');
   assert.ok(F.isJunkPath('__MACOSX/._img.jpg') && F.isJunkPath('a/.DS_Store') && F.isJunkPath('carpeta/'));
   assert.ok(!F.isJunkPath('Golf/motor/correa.pdf'));
 });
