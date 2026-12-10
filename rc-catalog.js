@@ -1,0 +1,576 @@
+/*
+ * RC Catalog — lógica del catálogo de vehículos y motorizaciones de AutoWorkshopRC.
+ *
+ * Sin dependencias ni acceso al DOM: se usa en el navegador (window.RCCatalog)
+ * y en las pruebas de Node (module.exports).
+ *
+ * Datos: vehicle-makes-models (gor3a) · ODbL 1.0 · compilados de autoevolution.com.
+ * Esquema real auditado en docs/CATALOGO.md. Puntos clave que condicionan este código:
+ *   - Ningún motor tiene código de motor ni número de válvulas en el dataset.
+ *   - `powerHp` mezcla hp mecánicos y CV métricos según el registro. Por eso la
+ *     potencia en CV se calcula SOLO a partir de los kW originales cuando constan.
+ *   - Las generaciones se llaman "Golf 3 Doors (1991)"; no hay denominaciones Mk/I/II.
+ *   - Hay generaciones con el mismo nombre dentro de un modelo y motores con la misma
+ *     etiqueta dentro de una generación: se conservan todas, con un sufijo de variante.
+ */
+(function (root, factory) {
+  const api = factory();
+  if (typeof module === 'object' && module.exports) module.exports = api;
+  else root.RCCatalog = api;
+})(typeof self !== 'undefined' ? self : this, function () {
+  'use strict';
+
+  const KW_TO_CV = 1.35962; // 1 kW = 1,35962 CV (caballo de vapor métrico, PS)
+  const HP_TO_KW = 0.7457;  // 1 hp mecánico = 0,7457 kW
+  const NM_TO_LBFT = 0.737562;
+  const CC_TO_IN3 = 1 / 16.387064;
+
+  // ---------------------------------------------------------------- normalización
+
+  const ROMAN = {I: 1, II: 2, III: 3, IV: 4, V: 5, VI: 6, VII: 7, VIII: 8, IX: 9, X: 10, XI: 11, XII: 12};
+
+  /** Minúsculas, sin acentos ni signos; espacios simples. */
+  function norm(s) {
+    return String(s ?? '')
+      .normalize('NFD').replace(/[̀-ͯ]/g, '')
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, ' ')
+      .trim();
+  }
+
+  /**
+   * Tokens de búsqueda con equivalencias de generación:
+   * "Golf III", "Golf Mk3", "Golf Mark 3", "Golf Gen 3" → ["golf", "3"].
+   * Los romanos se convierten solo cuando son de dos letras o más, o van tras
+   * Mk/Mark/Gen, para no transformar una "V" o una "I" sueltas de un nombre comercial.
+   * No se deduce ninguna numeración que no aparezca en el texto.
+   */
+  function searchTokens(s) {
+    const raw = String(s ?? '')
+      .normalize('NFD').replace(/[̀-ͯ]/g, '')
+      .replace(/\b(mk|mark|gen|generation|generacion)\s*(?=[ivxIVX0-9])/gi, ' § ')
+      .replace(/([a-z])(\d)/gi, '$1 $2');
+    const parts = raw.toUpperCase().split(/[^A-Z0-9§]+/).filter(Boolean);
+    const out = [];
+    for (let i = 0; i < parts.length; i++) {
+      const t = parts[i];
+      if (t === '§') continue;
+      const afterMk = parts[i - 1] === '§';
+      // Los números de generación se marcan con "g" ("g3") para no confundirlos con
+      // otros números del nombre ("Golf 3 Doors" no es la tercera generación).
+      if (ROMAN[t] && (t.length >= 2 || afterMk)) out.push('g' + ROMAN[t]);
+      else if (afterMk && /^\d{1,2}$/.test(t)) out.push('g' + Number(t));
+      else out.push(t.toLowerCase());
+    }
+    return out;
+  }
+
+  const BRAND_ALIASES = {
+    'mercedes': 'mercedes benz', 'mercedes benz': 'mercedes benz', 'vw': 'volkswagen',
+    'citroen': 'citroen', 'skoda': 'skoda', 'alfa': 'alfa romeo', 'chevy': 'chevrolet',
+    'land rover': 'land rover', 'range rover': 'land rover',
+  };
+  function brandKey(s) {
+    const n = norm(s);
+    return BRAND_ALIASES[n] || n;
+  }
+
+  // ------------------------------------------------------------------- unidades
+
+  const num = v => (typeof v === 'number' && Number.isFinite(v) ? v : null);
+  const round = (v, d = 0) => (v == null ? null : Math.round(v * 10 ** d) / 10 ** d);
+  const fmt = (v, d = 0) => (v == null ? null : round(v, d).toLocaleString('es-ES', {maximumFractionDigits: d}));
+
+  /** Analiza una cadena de potencia de la fuente. Devuelve kW, hp y bhp tal como aparecen. */
+  function parsePowerString(str) {
+    if (!str) return null;
+    const s = String(str);
+    const grab = re => { const m = s.match(re); return m ? Number(m[1]) : null; };
+    const kw = grab(/([\d.]+)\s*kw\b/i);
+    const hp = grab(/([\d.]+)\s*hp\b/i);
+    const bhp = grab(/([\d.]+)\s*bhp\b/i);
+    const rpm = (s.match(/@\s*([\d][\d\s\-–]*\d|\d+)\s*RPM/i) || [])[1]?.replace(/\s+/g, '') || null;
+    if (kw == null && hp == null) return null;
+    return {kw, hp, bhp, rpm, raw: s};
+  }
+
+  /**
+   * Potencia de un motor. Busca en `specs` la cifra cuyos hp coinciden con `powerHp`
+   * para saber a qué potencia se refiere (motor térmico o total del sistema).
+   *  - Con kW originales: CV = kW × 1,35962 (calculado, se indica).
+   *  - kW explícitos en la etiqueta (p. ej. "125 kW Electric"): se usan esos kW.
+   *  - Sin kW: la unidad de `powerHp` no es comprobable y no se convierte.
+   */
+  function powerInfo(e) {
+    const specs = e?.specs || {};
+    const candidates = [
+      ['ENGINE SPECS / Power', 'motor térmico'],
+      ['ENGINE SPECS / Total maximum power', 'total del sistema'],
+      ['ENGINE SPECS / Electrical motor power', 'motor eléctrico'],
+    ].map(([key, scope]) => ({key, scope, p: parsePowerString(specs[key])})).filter(x => x.p);
+    const hpField = num(e?.powerHp);
+    let pick = candidates.find(c => hpField != null && c.p.hp != null && Math.abs(c.p.hp - hpField) < 0.6)
+      || candidates.find(c => c.key === 'ENGINE SPECS / Total maximum power')
+      || candidates[0] || null;
+
+    if (pick && pick.p.kw != null) {
+      return {
+        kw: pick.p.kw, cv: pick.p.kw * KW_TO_CV, cvCalculated: true,
+        hpSource: pick.p.hp, bhpSource: pick.p.bhp, rpm: pick.p.rpm,
+        scope: candidates.length > 1 || pick.scope !== 'motor térmico' ? pick.scope : null,
+        unitKnown: true, origin: `specs["${pick.key}"]`, raw: pick.p.raw,
+      };
+    }
+    const labelKw = String(e?.label || '').match(/(\d+(?:[.,]\d+)?)\s*kW\b/i);
+    if (labelKw) {
+      const kw = Number(labelKw[1].replace(',', '.'));
+      return {kw, cv: kw * KW_TO_CV, cvCalculated: true, hpSource: hpField, unitKnown: true,
+        origin: 'label (kW explícitos)', raw: e.label, scope: null};
+    }
+    if (hpField != null) {
+      return {kw: null, cv: null, hpSource: hpField, unitKnown: false, origin: 'powerHp', raw: null, scope: null,
+        note: 'Unidad no indicada en la fuente (puede ser hp mecánico o CV); no se convierte.'};
+    }
+    return null;
+  }
+
+  /** Par máximo del motor (no confundir con pares de apriete). */
+  function torqueInfo(e) {
+    const specs = e?.specs || {};
+    const raw = specs['ENGINE SPECS / Torque'] || specs['ENGINE SPECS / Total maximum torque'] || null;
+    const nmField = num(e?.torqueNm);
+    let nm = nmField, rpm = null, lbft = null;
+    if (raw) {
+      const m = String(raw).match(/([\d.]+)\s*Nm/i);
+      if (nm == null && m) nm = Number(m[1]);
+      const l = String(raw).match(/([\d.]+)\s*lb-?ft/i);
+      if (l) lbft = Number(l[1]);
+      rpm = (String(raw).match(/Nm\s*@\s*([\d][\d\s\-–]*\d|\d+)\s*RPM/i) || [])[1]?.replace(/\s+/g, '') || null;
+    }
+    if (nm == null && lbft == null) return null;
+    return {nm, lbft, rpm, raw, scope: !specs['ENGINE SPECS / Torque'] && raw ? 'total del sistema' : null};
+  }
+
+  const FUEL_ES = {
+    'gasoline': 'Gasolina', 'petrol': 'Gasolina', 'regular gasoline': 'Gasolina', 'premium gasoline': 'Gasolina',
+    'diesel': 'Diésel', 'electric': 'Eléctrico', 'mild hybrid': 'Híbrido ligero (MHEV)',
+    'mild hybrid diesel': 'Híbrido ligero diésel (MHEV)', 'hybrid gasoline': 'Híbrido gasolina',
+    'hybrid': 'Híbrido', 'hybrid diesel': 'Híbrido diésel', 'plug in hybrid': 'Híbrido enchufable (PHEV)',
+    'natural gas': 'Gas natural (GNC)', 'ng biomethane': 'Gas natural / biometano', 'ethanol': 'Etanol',
+    'lpg': 'GLP', 'liquefied petroleum gas lpg': 'GLP', 'gnl': 'GNL', 'hydrogen fuel cell': 'Pila de combustible de hidrógeno',
+  };
+  function fuelEs(f) {
+    if (f == null || norm(f) === 'unknown') return null;
+    return FUEL_ES[norm(f)] || String(f);
+  }
+
+  const DRIVE_ES = {'Front Wheel Drive': 'delantera', 'Rear Wheel Drive': 'trasera', 'All Wheel Drive': 'total (AWD)'};
+  /** "6-speed manual" → "manual de 6 velocidades"; lo no reconocido se deja como en la fuente. */
+  function transmissionEs(t) {
+    const s = String(t);
+    const m = s.match(/^(?:(manual|automatic),?\s*(\d+)[\s-]*speed|(\d+)[\s-]*(?:speed\s*)?(manual|automatic)(?:\s*speed)?)\b(.*)$/i);
+    if (m) {
+      const kind = (m[1] || m[4]).toLowerCase() === 'manual' ? 'manual' : 'automática';
+      const n = m[2] || m[3];
+      const rest = m[5].trim();
+      return `${kind} de ${n} velocidad${n === '1' ? '' : 'es'}${rest ? ' ' + rest : ''}`;
+    }
+    if (/^cvt$/i.test(s)) return 'variador continuo (CVT)';
+    return s;
+  }
+
+  /** "cylinders": 6 + spec "V6" → "6 (V6)". */
+  function cylindersText(e) {
+    const n = num(e?.cylinders);
+    const layout = e?.specs?.['ENGINE SPECS / Cylinders'];
+    if (n == null && !layout) return null;
+    if (layout && n != null && String(layout).trim() !== String(n)) return `${n} (${layout})`;
+    return String(n ?? layout);
+  }
+
+  function displacementCc(e) {
+    const v = num(e?.displacementCc);
+    return v == null ? null : Math.round(v);
+  }
+
+  /** Código de motor solo si el registro lo trae de forma explícita (hoy, ningún registro). */
+  function engineCode(e) {
+    if (e?.engineCode) return {value: String(e.engineCode), origin: e.userProvided ? 'usuario' : 'fuente'};
+    for (const [k, v] of Object.entries(e?.specs || {})) {
+      if (/engine\s*(code|model)\b/i.test(k) && v) return {value: String(v), origin: `specs["${k}"]`};
+    }
+    return null;
+  }
+  function valves(e) {
+    if (e?.valves) return String(e.valves);
+    for (const [k, v] of Object.entries(e?.specs || {})) if (/valves?\b/i.test(k) && v) return String(v);
+    return null;
+  }
+
+  /** Procedencia del registro según los prefijos de `specs` (rdw/, eea/, fueleconomy/). */
+  function provenance(e) {
+    const s = e?.specs || {};
+    const extra = ['rdw', 'eea', 'fueleconomy'].filter(p => s[`${p}/source`]);
+    const hasAutoevolution = Object.keys(s).some(k => k.includes(' / '));
+    return {autoevolution: hasAutoevolution, extra};
+  }
+
+  /** Nombre corto del motor: "2.0L TDI 6MT FWD (170 HP)" → "2.0L TDI". */
+  function shortEngineName(label) {
+    return String(label || '')
+      .replace(/\(\s*[\d.,]+\s*(HP|PS|CV|KW)\s*\)/gi, ' ')
+      .split(/\s+/)
+      .filter(t => t && !/^\d*(AT|MT|AMT|DCT|DSG|CVT|SAT|AUTO|MAN)$/i.test(t) && !/^(FWD|RWD|AWD|4WD|4X4|2WD|4MATIC|QUATTRO|XDRIVE|4MOTION)$/i.test(t))
+      .join(' ').trim();
+  }
+
+  // --------------------------------------------------------------- índice por marca
+
+  /**
+   * Construye el índice de una marca a partir del documento por marca del dataset
+   * ({group, makes:[{name, models:[{name, generations:[…]}]}]}).
+   * Valida tipos sin descartar registros incompletos.
+   */
+  function buildMakeIndex(doc, makeName) {
+    if (!doc || !Array.isArray(doc.makes)) throw new Error('Formato de marca inesperado: falta "makes"');
+    const make = doc.makes.find(m => brandKey(m.name) === brandKey(makeName)) || (doc.makes.length === 1 ? doc.makes[0] : null);
+    if (!make) throw new Error(`La marca "${makeName}" no está en el fichero`);
+    const generations = [];
+    const issues = [];
+    (make.models || []).forEach((model, mi) => {
+      if (typeof model?.name !== 'string') { issues.push(`modelo ${mi} sin nombre`); return; }
+      (model.generations || []).forEach((g, gi) => {
+        if (typeof g?.name !== 'string') { issues.push(`${model.name}: generación ${gi} sin nombre`); return; }
+        const ys = Number.isInteger(g.yearStart) ? g.yearStart : null;
+        const ye = Number.isInteger(g.yearEnd) ? g.yearEnd : null;
+        generations.push({
+          id: `${mi}.${gi}`, model: model.name, name: g.name, yearStart: ys, yearEnd: ye,
+          bodyType: g.bodyType ?? null, engines: Array.isArray(g.engines) ? g.engines : [], raw: g,
+        });
+      });
+    });
+
+    // Etiquetas únicas. Generaciones homónimas dentro del mismo modelo se numeran
+    // y se distinguen por sus potencias, sin fusionarlas.
+    const byName = new Map();
+    for (const g of generations) {
+      const k = g.model + '\u0000' + g.name;
+      if (!byName.has(k)) byName.set(k, []);
+      byName.get(k).push(g);
+    }
+    for (const list of byName.values()) {
+      list.forEach((g, i) => {
+        // "Modelo · Generación": RC DeepSearch separa ambos campos por " · ".
+        const base = `${g.model} · ${g.name}`;
+        const years = yearsText(g);
+        g.label = list.length > 1 ? `${base} · variante ${i + 1}/${list.length}` : base;
+        g.detail = [years, g.engines.length ? `${g.engines.length} motor${g.engines.length > 1 ? 'es' : ''}` : 'sin motores en la fuente',
+          list.length > 1 ? powersSummary(g) : null].filter(Boolean).join(' · ');
+        g.tokens = searchTokens(`${g.model} ${g.name}`);
+      });
+    }
+    generations.sort((a, b) => a.model.localeCompare(b.model, 'es') || (b.yearStart ?? 0) - (a.yearStart ?? 0) || a.label.localeCompare(b.label, 'es'));
+    const byId = new Map(generations.map(g => [g.id, g]));
+    const byLabel = new Map(generations.map(g => [g.label, g]));
+    return {make: make.name, country: make.country ?? null, generations, byId, byLabel, issues};
+  }
+
+  function yearsText(g) {
+    if (g.yearStart == null && g.yearEnd == null) return 'años no constan';
+    if (g.yearStart == null) return `hasta ${g.yearEnd}`;
+    return `${g.yearStart}–${g.yearEnd ?? 'actualidad'}`;
+  }
+  function powersSummary(g) {
+    const p = [...new Set(g.engines.map(e => { const i = powerInfo(e); return i?.cv != null ? Math.round(i.cv) + ' CV' : i?.hpSource != null ? i.hpSource + ' hp?' : null; }).filter(Boolean))];
+    return p.length ? p.slice(0, 4).join(', ') + (p.length > 4 ? '…' : '') : null;
+  }
+
+  /** ¿Cubre la generación el año? null = no se puede saber (años ausentes). */
+  function generationCoversYear(g, year, currentYear = new Date().getFullYear()) {
+    if (!year) return true;
+    if (g.yearStart == null && g.yearEnd == null) return null;
+    const y = Number(year);
+    const start = g.yearStart ?? -Infinity, end = g.yearEnd ?? currentYear;
+    return y >= start && y <= end;
+  }
+
+  /**
+   * Busca generaciones. Cada palabra de la consulta debe coincidir (prefijo) con el
+   * modelo o la generación, o ser un año dentro del intervalo. Con año seleccionado,
+   * se excluyen generaciones fuera de intervalo; las que no tienen años se conservan.
+   */
+  function matchTokens(g, q) {
+    let score = 0;
+    for (const t of q) {
+      if (g.tokens.includes(t)) { score += norm(g.model).split(' ')[0] === t ? 7 : 5; continue; }
+      // "golf 3" también encuentra "Golf III", pero "golf iii" no encuentra "Golf 3 Doors".
+      if (/^\d{1,2}$/.test(t) && g.tokens.includes('g' + t)) { score += 4; continue; }
+      if (/^\d{4}$/.test(t) && g.yearStart != null && generationCoversYear(g, Number(t))) { score += 4; continue; }
+      if (!/^g\d+$/.test(t) && g.tokens.some(x => x.startsWith(t))) { score += 2; continue; }
+      return 0;
+    }
+    return score || 1;
+  }
+
+  /**
+   * Devuelve un array de generaciones. Si la consulta incluye una denominación de
+   * generación (III, Mk3…) que no figura en el catálogo, la propiedad `note` del
+   * array lo explica y se muestran los resultados sin ese término, para que el
+   * usuario elija por años; nunca se asigna una numeración por orden cronológico.
+   */
+  function searchGenerations(index, query, {year = null, limit = 80} = {}) {
+    let q = searchTokens(query);
+    const run = tokens => {
+      const out = [];
+      for (const g of index.generations) {
+        if (year && generationCoversYear(g, year) === false) continue;
+        const s = matchTokens(g, tokens);
+        if (s) out.push([g, s]);
+      }
+      if (tokens.length) out.sort((a, b) => b[1] - a[1]);
+      return out;
+    };
+    let res = run(q), note = null;
+    const genTokens = q.filter(t => /^g\d+$/.test(t));
+    if (!res.length && genTokens.length) {
+      q = q.filter(t => !genTokens.includes(t));
+      res = run(q);
+      note = `El catálogo no usa la denominación ${genTokens.map(t => 'Mk' + t.slice(1)).join(', ')} para estas generaciones. Elige por años de fabricación.`;
+    }
+    const items = res.slice(0, limit).map(x => x[0]);
+    items.note = note;
+    items.total = res.length;
+    return items;
+  }
+
+  /** Años seleccionables de una generación (todos si no constan). */
+  function yearOptions(g, currentYear = new Date().getFullYear(), floor = 1900) {
+    const end = Math.min(currentYear, g?.yearEnd ?? currentYear);
+    const start = g?.yearStart ?? floor;
+    const out = [];
+    for (let y = end; y >= start; y--) out.push(String(y));
+    return out;
+  }
+
+  // ------------------------------------------------------------------- motores
+
+  function engineSummary(e) {
+    const p = powerInfo(e);
+    const cc = displacementCc(e);
+    const code = engineCode(e);
+    const power = p?.unitKnown ? `${fmt(p.cv)} CV / ${fmt(p.kw, 1)} kW` : p?.hpSource != null ? `${fmt(p.hpSource, 1)} hp/CV (unidad sin verificar)` : null;
+    return [shortEngineName(e.label) || e.label, cc != null ? `${fmt(cc)} cm³` : null, power,
+      fuelEs(e.fuelType)?.toLowerCase(), code ? `código ${code.value}` : null].filter(Boolean).join(' · ');
+  }
+
+  /**
+   * Opciones de motor de una generación. Nunca elimina variantes: si dos motores
+   * dan el mismo texto se añaden los campos que los distinguen y, si aún coinciden,
+   * un número de variante.
+   */
+  function engineOptions(g) {
+    const items = g.engines.map((e, i) => ({id: `${g.id}.${i}`, engine: e, label: engineSummary(e)}));
+    const groups = new Map();
+    for (const it of items) { if (!groups.has(it.label)) groups.set(it.label, []); groups.get(it.label).push(it); }
+    for (const list of groups.values()) {
+      if (list.length < 2) continue;
+      for (const it of list) {
+        const e = it.engine, t = torqueInfo(e);
+        const extra = [e.transmission, e.drivetrain, t?.nm != null ? `${t.nm} Nm` : null].filter(Boolean).join(' · ');
+        it.label += extra ? ` · ${extra}` : '';
+      }
+      const again = new Map();
+      for (const it of list) { if (!again.has(it.label)) again.set(it.label, []); again.get(it.label).push(it); }
+      for (const l2 of again.values()) if (l2.length > 1) l2.forEach((it, i) => { it.label += ` · variante ${i + 1}/${l2.length}`; });
+    }
+    for (const it of items) {
+      it.detail = [it.engine.label, it.engine.transmission, it.engine.drivetrain].filter(Boolean).join(' · ');
+    }
+    return items;
+  }
+
+  // ------------------------------------------------------------------ ficha técnica
+
+  const SECTION_ES = {
+    'ENGINE SPECS': 'Motor', 'TRANSMISSION SPECS': 'Transmisión', 'BRAKES SPECS': 'Frenos',
+    'DIMENSIONS': 'Dimensiones', 'WEIGHT SPECS': 'Pesos', 'TIRES SPECS': 'Neumáticos',
+    'PERFORMANCE SPECS': 'Prestaciones', 'FUEL ECONOMY (NEDC)': 'Consumo (NEDC)',
+    'FUEL ECONOMY (WLTP)': 'Consumo (WLTP)', 'FUEL ECONOMY (EPA)': 'Consumo (EPA)',
+    'POWER SYSTEM SPECS': 'Sistema eléctrico',
+  };
+
+  /**
+   * Ficha del motor en español. Cada fila: {k, v, origin}. Las filas sin dato muestran
+   * "no consta en la fuente" para los campos que el taller espera ver.
+   * units: 'si' | 'imperial' (afecta solo a la presentación de cilindrada y par).
+   */
+  function engineSheet(e, g, {units = 'si', makeName = '', source = null} = {}) {
+    const NA = 'no consta en la fuente';
+    const rows = [];
+    const add = (k, v, origin = null) => rows.push({k, v: v ?? NA, missing: v == null, origin});
+    const p = powerInfo(e), t = torqueInfo(e), cc = displacementCc(e), code = engineCode(e), prov = provenance(e);
+
+    add('Denominación', e.label, 'label');
+    add('Código de motor', code ? `${code.value}${code.origin === 'usuario' ? ' (aportado por el usuario, sin verificar)' : ''}` : null, code?.origin);
+    add('Combustible', fuelEs(e.fuelType) ? `${fuelEs(e.fuelType)}${norm(fuelEs(e.fuelType)) !== norm(e.fuelType) ? ` (fuente: ${e.fuelType})` : ''}` : null, 'fuelType');
+    add('Cilindrada', cc == null ? null : units === 'imperial' ? `${fmt(cc)} cm³ (${fmt(cc * CC_TO_IN3, 1)} in³)` : `${fmt(cc)} cm³`, 'displacementCc');
+    add('Cilindros', cylindersText(e), 'cylinders');
+    add('Válvulas', valves(e), null);
+    if (p?.unitKnown) {
+      add(`Potencia${p.scope ? ` (${p.scope})` : ''}`, `${fmt(p.cv)} CV / ${fmt(p.kw, 1)} kW${p.rpm ? ` a ${p.rpm} rpm` : ''}`, p.origin);
+      add('Potencia original', [`${fmt(p.kw, 1)} kW`, p.hpSource != null ? `${fmt(p.hpSource, 1)} hp` : null, p.bhpSource != null ? `${fmt(p.bhpSource, 1)} bhp` : null].filter(Boolean).join(' · ') + ' — CV calculados desde kW (×1,35962)', p.origin);
+    } else if (p) {
+      add('Potencia', `${fmt(p.hpSource, 1)} (${p.note})`, 'powerHp');
+    } else add('Potencia', null);
+    if (t) {
+      const val = units === 'imperial'
+        ? `${t.lbft != null ? fmt(t.lbft, 1) : fmt(t.nm * NM_TO_LBFT, 1)} lbf·ft (${fmt(t.nm)} Nm)`
+        : `${fmt(t.nm)} Nm`;
+      add(`Par máximo del motor${t.scope ? ` (${t.scope})` : ''}`, val + (t.rpm ? ` a ${t.rpm} rpm` : ''), t.raw ? 'specs' : 'torqueNm');
+    } else add('Par máximo del motor', null);
+    if (g) {
+      add('Generación', [g.model, g.name].filter((x, i, a) => i === 0 ? !norm(a[1]).startsWith(norm(x)) : true).join(' · '), 'generation.name');
+      add('Años de fabricación (generación)', yearsText(g), 'generation.yearStart/yearEnd');
+    }
+    if (e.transmission) add('Caja de cambios', transmissionEs(e.transmission), 'transmission');
+    if (e.drivetrain) add('Tracción', DRIVE_ES[e.drivetrain] || e.drivetrain, 'drivetrain');
+
+    const sources = [];
+    if (e.userProvided) sources.push('Dato aportado por el usuario (sin verificar)');
+    else {
+      if (prov.autoevolution) sources.push('autoevolution.com vía vehicle-makes-models (ODbL 1.0)');
+      for (const x of prov.extra) sources.push(`marca de procedencia "${x}" en specs (vehicle-makes-models)`);
+      if (!prov.autoevolution && !prov.extra.length) sources.push('vehicle-makes-models (ODbL 1.0)');
+    }
+    const specs = Object.entries(e.specs || {})
+      .filter(([k]) => !/\/(source|count|lastYear|lastRegistration)$/.test(k))
+      .map(([k, v]) => {
+        const [sec, field] = k.includes(' / ') ? k.split(' / ') : [k.split('/')[0], k.split('/').slice(1).join('/')];
+        return {section: SECTION_ES[sec] || sec, field, value: String(v), key: k};
+      });
+    const compact = [shortEngineName(e.label) || e.label, cc != null ? `${fmt(cc)} cm³` : null,
+      p?.unitKnown ? `${fmt(p.cv)} CV / ${fmt(p.kw, 1)} kW` : null, fuelEs(e.fuelType)?.toLowerCase(),
+      code ? `código ${code.value}` : null].filter(Boolean).join(' · ');
+    return {compact, rows, specs, sources, commit: source?.commit || null, make: makeName};
+  }
+
+  // -------------------------------------------------------- identidad y DeepSearch
+
+  /**
+   * Identidad estructurada del vehículo seleccionado. Cada campo es null si no consta.
+   * `engineCodes` contiene SOLO códigos explícitos (fuente o usuario), nunca siglas
+   * comerciales (TDI, GTI…).
+   */
+  function vehicleIdentity({brand, brandInCatalog = true, generation = null, modelText = '', year = null, engine = null, engineText = ''}) {
+    const p = engine ? powerInfo(engine) : null;
+    const code = engine ? engineCode(engine) : null;
+    const cc = engine ? displacementCc(engine) : null;
+    const id = {
+      brand: brand || null,
+      model: generation?.model || modelText || null,
+      generation: generation ? {name: generation.name, yearStart: generation.yearStart, yearEnd: generation.yearEnd, label: generation.label} : null,
+      year: year ? Number(year) : null,
+      yearRange: generation && generation.yearStart != null ? [generation.yearStart, generation.yearEnd] : null,
+      fuel: engine?.fuelType ?? null,
+      fuelEs: engine ? fuelEs(engine.fuelType) : null,
+      displacementCc: cc,
+      displacementL: cc != null ? (Math.round(cc / 100) / 10).toFixed(1) : null,
+      powerKw: p?.unitKnown ? round(p.kw, 1) : null,
+      powerCv: p?.unitKnown ? Math.round(p.cv) : null,
+      engineName: engine ? shortEngineName(engine.label) || engine.label : engineText || null,
+      engineLabel: engine?.label || engineText || null,
+      engineCodes: code ? [...new Set(code.value.split(/\s*[\/,]\s*/).filter(Boolean))] : [],
+      engineCodeOrigin: code?.origin || null,
+      userProvided: {
+        brand: !!brand && !brandInCatalog,
+        model: !generation && !!modelText,
+        engine: !!engine?.userProvided || (!engine && !!engineText),
+      },
+    };
+    return id;
+  }
+
+  const DOC_TERMS = {
+    en: ['workshop manual', 'service manual', 'repair manual'],
+    es: ['manual de taller', 'manual de reparación'],
+    de: ['Reparaturleitfaden', 'Werkstatthandbuch'],
+    fr: ["manuel d'atelier", 'revue technique'],
+    it: ['manuale officina'],
+  };
+  const FUEL_TERMS = {
+    en: {Diésel: 'diesel', Gasolina: 'petrol'}, es: {Diésel: 'diésel', Gasolina: 'gasolina'},
+    de: {Diésel: 'Diesel', Gasolina: 'Benziner'}, fr: {Diésel: 'diesel', Gasolina: 'essence'}, it: {Diésel: 'diesel', Gasolina: 'benzina'},
+  };
+
+  /**
+   * Consultas documentales alternativas. No impone todos los campos a la vez:
+   *  A) marca + modelo + años/año + término documental
+   *  B) marca + modelo + cilindrada + combustible + término
+   *  C) marca + código de motor confirmado + término (solo si hay código)
+   *  D) marca + modelo + kW + término
+   * Excluye fichas comerciales con términos negativos en la variante web.
+   */
+  function deepSearchQueries(id, {operation = '', langs = ['en', 'es', 'de', 'fr', 'it'], negatives = true} = {}) {
+    if (!id?.brand || !id?.model) return [];
+    const years = id.year ? String(id.year) : id.yearRange ? `${id.yearRange[0]}${id.yearRange[1] ? '-' + id.yearRange[1] : ''}` : '';
+    // Nombre de generación sin año ni carrocería ("Golf 3 Doors (1991)" → "Golf").
+    const genShort = id.generation
+      ? id.generation.name.replace(/\s*\(\d{4}\)\s*$/, '')
+        .replace(/\b\d\s*doors?\b|\b(sedan|saloon|hatchback|coupe|wagon|estate|kombi)\b/gi, ' ')
+        .replace(/\s+/g, ' ').trim() : '';
+    const model = genShort && !norm(genShort).startsWith(norm(id.model)) ? `${id.model} ${genShort}` : (genShort || id.model);
+    const neg = negatives ? ' -review -price -for-sale' : '';
+    const out = [];
+    const push = (lang, kind, parts) => {
+      const q = parts.filter(Boolean).join(' ').replace(/\s+/g, ' ').trim();
+      if (q && !out.some(x => x.q === q)) out.push({lang, kind, q});
+    };
+    for (const lang of langs) {
+      const [term] = DOC_TERMS[lang];
+      const fuel = FUEL_TERMS[lang]?.[id.fuelEs] || '';
+      push(lang, 'vehículo', [id.brand, model, years, term, operation]);
+      if (id.displacementL) push(lang, 'cilindrada', [id.brand, id.model, id.displacementL, fuel, term, operation]);
+      for (const code of id.engineCodes) push(lang, 'código', [id.brand, code, term, operation]);
+    }
+    if (id.powerKw != null) push('en', 'potencia', [id.brand, id.model, `${Math.round(id.powerKw)} kW`, DOC_TERMS.en[0], operation]);
+    for (const lang of ['en', 'de']) push(lang, 'vehículo', [id.brand, model, DOC_TERMS[lang][1], operation]);
+    return out.map(x => ({...x, web: x.q + neg}));
+  }
+
+  /**
+   * Clasifica un documento encontrado respecto a la identidad: coincidencia de vehículo
+   * (marca + modelo) frente a compatibilidad técnica confirmada (código de motor explícito
+   * en el documento y en la identidad). Nunca devuelve "confirmada" sin código.
+   */
+  function documentMatch(text, id) {
+    const has = term => {
+      const n = norm(term);
+      return !!n && (' ' + norm(text) + ' ').includes(' ' + n + ' ');
+    };
+    const vehicle = has(id.brand) && has(id.model);
+    const code = id.engineCodes.find(c => has(c)) || null;
+    const displacement = id.displacementL ? has(id.displacementL) : false;
+    return {
+      vehicle,
+      engineCode: code,
+      level: vehicle && code ? 'código de motor coincidente (verificar aplicabilidad)' : vehicle ? 'coincidencia de vehículo; motor no confirmado' : code ? 'menciona el código de motor; vehículo no confirmado' : 'sin coincidencia clara',
+      displacement,
+    };
+  }
+
+  // --------------------------------------------------------------- entrada manual
+
+  /** Motor introducido a mano. Solo guarda lo escrito; nada se infiere. */
+  function manualEngine(text) {
+    const s = String(text || '').trim();
+    if (!s) return null;
+    return {label: s, userProvided: true, fuelType: null, displacementCc: null, cylinders: null, powerHp: null, torqueNm: null, specs: {}};
+  }
+
+  return {
+    KW_TO_CV, HP_TO_KW, norm, searchTokens, brandKey, parsePowerString, powerInfo, torqueInfo, fuelEs,
+    cylindersText, displacementCc, engineCode, valves, provenance, shortEngineName, buildMakeIndex,
+    yearsText, generationCoversYear, searchGenerations, yearOptions, engineSummary, engineOptions,
+    engineSheet, vehicleIdentity, deepSearchQueries, documentMatch, manualEngine,
+  };
+});

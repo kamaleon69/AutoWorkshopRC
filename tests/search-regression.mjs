@@ -4,7 +4,7 @@ const html=readFileSync(new URL('../index.html',import.meta.url),'utf8');
 assert.equal(html,readFileSync(new URL('../public/index.html',import.meta.url),'utf8'));
 new Function(html.match(/<script>([\s\S]*?)<\/script>/)[1]);
 const section=(a,b)=>html.slice(html.indexOf(a),html.indexOf(b,html.indexOf(a)));
-const core=section('function modelKey(','const generationAliasCache')+section('function rcDocNorm(','async function rcFetchRetry')+section('function rcWorkshopDocument(','function rcPublicURL')+section('function rcPublicURL','async function rcReadPublicPdf');
+const core=section('function modelKey(','function pickerKey(')+section('function rcDocNorm(','async function rcFetchRetry')+section('function rcWorkshopDocument(','function rcPublicURL')+section('function rcPublicURL','async function rcReadPublicPdf');
 const f=new Function('const localGenerationYears={};'+core+';return {rcStrictMatch,rcWorkshopDocument,rcPublicURL,rcWebLinks};')();
 const match=(s,terms=['1Z'])=>f.rcStrictMatch(s,'Volkswagen','Golf','Golf III','1996',{yearStart:1991,yearEnd:1997},{engineTerms:terms});
 assert.equal(match('Volkswagen Golf III workshop manual 1996'),true);

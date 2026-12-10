@@ -1,0 +1,2186 @@
+{
+ "schema": "rc-catalog-index/1",
+ "generatedAt": "2026-12-10T10:35:29.596Z",
+ "source": {
+  "name": "vehicle-makes-models",
+  "repository": "https://github.com/gor3a/vehicle-makes-models",
+  "commit": "ad1d97654d7ac50b393bfeafad3b8b21f5f15657",
+  "commitDate": "2026-11-15T14:00:42+02:00",
+  "upstream": "https://www.autoevolution.com/cars/",
+  "license": "ODbL-1.0",
+  "licenseUrl": "https://opendatacommons.org/licenses/odbl/1-0/",
+  "attribution": "Datos: vehicle-makes-models (gor3a), ODbL 1.0, compilados de autoevolution.com. Índice derivado por AutoWorkshopRC, también ODbL 1.0.",
+  "files": [
+   "https://raw.githubusercontent.com/gor3a/vehicle-makes-models/ad1d97654d7ac50b393bfeafad3b8b21f5f15657/data/json/{file}",
+   "https://cdn.jsdelivr.net/gh/gor3a/vehicle-makes-models@ad1d97654d7ac50b393bfeafad3b8b21f5f15657/data/json/{file}"
+  ]
+ },
+ "totals": {
+  "makes": 216,
+  "models": 3640,
+  "generations": 8102,
+  "engines": 31520
+ },
+ "makes": [
+  {
+   "name": "AC",
+   "file": "ac.json",
+   "group": "ac",
+   "country": null,
+   "models": 3,
+   "generations": 4,
+   "engines": 7,
+   "bytes": 16457
+  },
+  {
+   "name": "Acura",
+   "file": "acura.json",
+   "group": "acura",
+   "country": null,
+   "models": 19,
+   "generations": 61,
+   "engines": 118,
+   "bytes": 304258
+  },
+  {
+   "name": "Aion",
+   "file": "aion.json",
+   "group": "aion",
+   "country": null,
+   "models": 12,
+   "generations": 12,
+   "engines": 0,
+   "bytes": 4083
+  },
+  {
+   "name": "AITO",
+   "file": "aito.json",
+   "group": "aito",
+   "country": null,
+   "models": 5,
+   "generations": 0,
+   "engines": 0,
+   "bytes": 744
+  },
+  {
+   "name": "Aiways",
+   "file": "aiways.json",
+   "group": "aiways",
+   "country": null,
+   "models": 3,
+   "generations": 3,
+   "engines": 7,
+   "bytes": 7034
+  },
+  {
+   "name": "Aixam",
+   "file": "aixam.json",
+   "group": "aixam",
+   "country": null,
+   "models": 28,
+   "generations": 28,
+   "engines": 34,
+   "bytes": 38128
+  },
+  {
+   "name": "Alfa Romeo",
+   "file": "alfa-romeo.json",
+   "group": "alfa-romeo",
+   "country": null,
+   "models": 43,
+   "generations": 87,
+   "engines": 378,
+   "bytes": 1034941
+  },
+  {
+   "name": "Alpina",
+   "file": "alpina.json",
+   "group": "alpina",
+   "country": null,
+   "models": 113,
+   "generations": 113,
+   "engines": 171,
+   "bytes": 184989
+  },
+  {
+   "name": "Alpine",
+   "file": "alpine.json",
+   "group": "alpine",
+   "country": null,
+   "models": 4,
+   "generations": 9,
+   "engines": 20,
+   "bytes": 47173
+  },
+  {
+   "name": "Arcfox",
+   "file": "arcfox.json",
+   "group": "arcfox",
+   "country": null,
+   "models": 2,
+   "generations": 2,
+   "engines": 6,
+   "bytes": 14193
+  },
+  {
+   "name": "Ariel",
+   "file": "ariel.json",
+   "group": "ariel",
+   "country": null,
+   "models": 2,
+   "generations": 5,
+   "engines": 9,
+   "bytes": 23074
+  },
+  {
+   "name": "Aro",
+   "file": "aro.json",
+   "group": "aro",
+   "country": null,
+   "models": 3,
+   "generations": 5,
+   "engines": 13,
+   "bytes": 29409
+  },
+  {
+   "name": "Artega",
+   "file": "artega.json",
+   "group": "artega",
+   "country": null,
+   "models": 2,
+   "generations": 2,
+   "engines": 2,
+   "bytes": 5714
+  },
+  {
+   "name": "Aston Martin",
+   "file": "aston-martin.json",
+   "group": "aston-martin",
+   "country": null,
+   "models": 39,
+   "generations": 82,
+   "engines": 104,
+   "bytes": 272846
+  },
+  {
+   "name": "Audi",
+   "file": "audi.json",
+   "group": "audi",
+   "country": null,
+   "models": 78,
+   "generations": 340,
+   "engines": 2049,
+   "bytes": 5663110
+  },
+  {
+   "name": "Aurus",
+   "file": "aurus.json",
+   "group": "aurus",
+   "country": null,
+   "models": 1,
+   "generations": 2,
+   "engines": 2,
+   "bytes": 5478
+  },
+  {
+   "name": "Austin",
+   "file": "austin.json",
+   "group": "austin",
+   "country": null,
+   "models": 105,
+   "generations": 105,
+   "engines": 188,
+   "bytes": 195526
+  },
+  {
+   "name": "Autobianchi",
+   "file": "autobianchi.json",
+   "group": "autobianchi",
+   "country": null,
+   "models": 5,
+   "generations": 0,
+   "engines": 0,
+   "bytes": 788
+  },
+  {
+   "name": "Avatr",
+   "file": "avatr.json",
+   "group": "avatr",
+   "country": null,
+   "models": 4,
+   "generations": 0,
+   "engines": 0,
+   "bytes": 617
+  },
+  {
+   "name": "BAC",
+   "file": "bac.json",
+   "group": "bac",
+   "country": null,
+   "models": 1,
+   "generations": 0,
+   "engines": 0,
+   "bytes": 228
+  },
+  {
+   "name": "BAIC",
+   "file": "baic.json",
+   "group": "baic",
+   "country": null,
+   "models": 1,
+   "generations": 1,
+   "engines": 1,
+   "bytes": 2742
+  },
+  {
+   "name": "BAW",
+   "file": "baw.json",
+   "group": "baw",
+   "country": null,
+   "models": 23,
+   "generations": 23,
+   "engines": 0,
+   "bytes": 7887
+  },
+  {
+   "name": "Bentley",
+   "file": "bentley.json",
+   "group": "bentley",
+   "country": null,
+   "models": 16,
+   "generations": 53,
+   "engines": 88,
+   "bytes": 238490
+  },
+  {
+   "name": "Bertone",
+   "file": "bertone.json",
+   "group": "bertone",
+   "country": null,
+   "models": 12,
+   "generations": 12,
+   "engines": 7,
+   "bytes": 10137
+  },
+  {
+   "name": "Bestune",
+   "file": "bestune.json",
+   "group": "bestune",
+   "country": "China",
+   "models": 4,
+   "generations": 0,
+   "engines": 0,
+   "bytes": 535
+  },
+  {
+   "name": "BMW",
+   "file": "bmw.json",
+   "group": "bmw",
+   "country": null,
+   "models": 65,
+   "generations": 286,
+   "engines": 2372,
+   "bytes": 6699549
+  },
+  {
+   "name": "Bollinger",
+   "file": "bollinger.json",
+   "group": "bollinger",
+   "country": null,
+   "models": 2,
+   "generations": 0,
+   "engines": 0,
+   "bytes": 367
+  },
+  {
+   "name": "Borgward",
+   "file": "borgward.json",
+   "group": "borgward",
+   "country": null,
+   "models": 1,
+   "generations": 1,
+   "engines": 1,
+   "bytes": 2856
+  },
+  {
+   "name": "Brabham",
+   "file": "brabham.json",
+   "group": "brabham",
+   "country": null,
+   "models": 1,
+   "generations": 0,
+   "engines": 0,
+   "bytes": 236
+  },
+  {
+   "name": "Brilliance",
+   "file": "brilliance.json",
+   "group": "brilliance",
+   "country": "China",
+   "models": 6,
+   "generations": 0,
+   "engines": 0,
+   "bytes": 743
+  },
+  {
+   "name": "Bristol",
+   "file": "bristol.json",
+   "group": "bristol",
+   "country": null,
+   "models": 7,
+   "generations": 13,
+   "engines": 18,
+   "bytes": 46980
+  },
+  {
+   "name": "Bufori",
+   "file": "bufori.json",
+   "group": "bufori",
+   "country": null,
+   "models": 3,
+   "generations": 3,
+   "engines": 5,
+   "bytes": 12586
+  },
+  {
+   "name": "Bugatti",
+   "file": "bugatti.json",
+   "group": "bugatti",
+   "country": null,
+   "models": 13,
+   "generations": 18,
+   "engines": 17,
+   "bytes": 43282
+  },
+  {
+   "name": "Buick",
+   "file": "buick.json",
+   "group": "buick",
+   "country": null,
+   "models": 27,
+   "generations": 44,
+   "engines": 99,
+   "bytes": 243994
+  },
+  {
+   "name": "BYD",
+   "file": "byd.json",
+   "group": "byd",
+   "country": null,
+   "models": 5,
+   "generations": 7,
+   "engines": 18,
+   "bytes": 50691
+  },
+  {
+   "name": "Cadillac",
+   "file": "cadillac.json",
+   "group": "cadillac",
+   "country": null,
+   "models": 39,
+   "generations": 80,
+   "engines": 195,
+   "bytes": 494829
+  },
+  {
+   "name": "Callaway",
+   "file": "callaway.json",
+   "group": "callaway",
+   "country": null,
+   "models": 1,
+   "generations": 0,
+   "engines": 0,
+   "bytes": 237
+  },
+  {
+   "name": "Caterham",
+   "file": "caterham.json",
+   "group": "caterham",
+   "country": null,
+   "models": 8,
+   "generations": 8,
+   "engines": 13,
+   "bytes": 29816
+  },
+  {
+   "name": "Changan",
+   "file": "changan.json",
+   "group": "changan",
+   "country": "China",
+   "models": 12,
+   "generations": 0,
+   "engines": 0,
+   "bytes": 1362
+  },
+  {
+   "name": "Chery",
+   "file": "chery.json",
+   "group": "chery",
+   "country": null,
+   "models": 3,
+   "generations": 4,
+   "engines": 18,
+   "bytes": 42603
+  },
+  {
+   "name": "Chevrolet",
+   "file": "chevrolet.json",
+   "group": "chevrolet",
+   "country": null,
+   "models": 58,
+   "generations": 236,
+   "engines": 783,
+   "bytes": 1917557
+  },
+  {
+   "name": "Chrysler",
+   "file": "chrysler.json",
+   "group": "chrysler",
+   "country": null,
+   "models": 17,
+   "generations": 49,
+   "engines": 155,
+   "bytes": 404553
+  },
+  {
+   "name": "Citroën",
+   "file": "citroen.json",
+   "group": "citroen",
+   "country": null,
+   "models": 52,
+   "generations": 143,
+   "engines": 845,
+   "bytes": 2272858
+  },
+  {
+   "name": "Cupra",
+   "file": "cupra.json",
+   "group": "cupra",
+   "country": null,
+   "models": 8,
+   "generations": 12,
+   "engines": 54,
+   "bytes": 137320
+  },
+  {
+   "name": "Dacia",
+   "file": "dacia.json",
+   "group": "dacia",
+   "country": null,
+   "models": 28,
+   "generations": 57,
+   "engines": 212,
+   "bytes": 565063
+  },
+  {
+   "name": "Daewoo",
+   "file": "daewoo.json",
+   "group": "daewoo",
+   "country": null,
+   "models": 16,
+   "generations": 30,
+   "engines": 97,
+   "bytes": 257575
+  },
+  {
+   "name": "Daihatsu",
+   "file": "daihatsu.json",
+   "group": "daihatsu",
+   "country": null,
+   "models": 17,
+   "generations": 28,
+   "engines": 59,
+   "bytes": 154758
+  },
+  {
+   "name": "Daimler",
+   "file": "daimler.json",
+   "group": "daimler",
+   "country": null,
+   "models": 46,
+   "generations": 46,
+   "engines": 60,
+   "bytes": 66470
+  },
+  {
+   "name": "Datsun",
+   "file": "datsun.json",
+   "group": "datsun",
+   "country": null,
+   "models": 4,
+   "generations": 6,
+   "engines": 10,
+   "bytes": 25786
+  },
+  {
+   "name": "De Tomaso",
+   "file": "de-tomaso.json",
+   "group": "de-tomaso",
+   "country": null,
+   "models": 10,
+   "generations": 10,
+   "engines": 18,
+   "bytes": 18630
+  },
+  {
+   "name": "Deepal",
+   "file": "deepal.json",
+   "group": "deepal",
+   "country": null,
+   "models": 6,
+   "generations": 6,
+   "engines": 1,
+   "bytes": 2912
+  },
+  {
+   "name": "Denza",
+   "file": "denza.json",
+   "group": "denza",
+   "country": null,
+   "models": 5,
+   "generations": 0,
+   "engines": 0,
+   "bytes": 745
+  },
+  {
+   "name": "DeSoto",
+   "file": "desoto.json",
+   "group": "desoto",
+   "country": null,
+   "models": 15,
+   "generations": 0,
+   "engines": 0,
+   "bytes": 2130
+  },
+  {
+   "name": "DFSK",
+   "file": "dfsk.json",
+   "group": "dfsk",
+   "country": null,
+   "models": 47,
+   "generations": 47,
+   "engines": 75,
+   "bytes": 79738
+  },
+  {
+   "name": "DMC",
+   "file": "dmc.json",
+   "group": "dmc",
+   "country": null,
+   "models": 1,
+   "generations": 1,
+   "engines": 3,
+   "bytes": 7690
+  },
+  {
+   "name": "Dodge",
+   "file": "dodge.json",
+   "group": "dodge",
+   "country": null,
+   "models": 24,
+   "generations": 68,
+   "engines": 266,
+   "bytes": 635947
+  },
+  {
+   "name": "Dongfeng",
+   "file": "dongfeng.json",
+   "group": "dongfeng",
+   "country": "China",
+   "models": 5,
+   "generations": 0,
+   "engines": 0,
+   "bytes": 658
+  },
+  {
+   "name": "Donkervoort",
+   "file": "donkervoort.json",
+   "group": "donkervoort",
+   "country": null,
+   "models": 2,
+   "generations": 2,
+   "engines": 7,
+   "bytes": 17172
+  },
+  {
+   "name": "DR",
+   "file": "dr.json",
+   "group": "dr",
+   "country": null,
+   "models": 4,
+   "generations": 4,
+   "engines": 7,
+   "bytes": 19194
+  },
+  {
+   "name": "DS",
+   "file": "ds.json",
+   "group": "ds",
+   "country": null,
+   "models": 9,
+   "generations": 15,
+   "engines": 81,
+   "bytes": 223770
+  },
+  {
+   "name": "e.GO",
+   "file": "e-go.json",
+   "group": "e-go",
+   "country": null,
+   "models": 3,
+   "generations": 3,
+   "engines": 6,
+   "bytes": 6216
+  },
+  {
+   "name": "Eagle",
+   "file": "eagle.json",
+   "group": "eagle",
+   "country": null,
+   "models": 3,
+   "generations": 4,
+   "engines": 14,
+   "bytes": 30587
+  },
+  {
+   "name": "El Nasr",
+   "file": "el-nasr.json",
+   "group": "el-nasr",
+   "country": "Egypt",
+   "models": 9,
+   "generations": 0,
+   "engines": 0,
+   "bytes": 1061
+  },
+  {
+   "name": "EMC",
+   "file": "emc.json",
+   "group": "emc",
+   "country": null,
+   "models": 1,
+   "generations": 1,
+   "engines": 2,
+   "bytes": 2130
+  },
+  {
+   "name": "EVO",
+   "file": "evo.json",
+   "group": "evo",
+   "country": null,
+   "models": 4,
+   "generations": 0,
+   "engines": 0,
+   "bytes": 609
+  },
+  {
+   "name": "FAW",
+   "file": "faw.json",
+   "group": "faw",
+   "country": null,
+   "models": 50,
+   "generations": 50,
+   "engines": 10,
+   "bytes": 25578
+  },
+  {
+   "name": "Ferrari",
+   "file": "ferrari.json",
+   "group": "ferrari",
+   "country": null,
+   "models": 56,
+   "generations": 105,
+   "engines": 140,
+   "bytes": 389938
+  },
+  {
+   "name": "Fiat",
+   "file": "fiat.json",
+   "group": "fiat",
+   "country": null,
+   "models": 74,
+   "generations": 161,
+   "engines": 694,
+   "bytes": 1844433
+  },
+  {
+   "name": "Fisker",
+   "file": "fisker.json",
+   "group": "fisker",
+   "country": null,
+   "models": 2,
+   "generations": 2,
+   "engines": 4,
+   "bytes": 8215
+  },
+  {
+   "name": "Ford",
+   "file": "ford.json",
+   "group": "ford",
+   "country": null,
+   "models": 85,
+   "generations": 331,
+   "engines": 1626,
+   "bytes": 4230946
+  },
+  {
+   "name": "Foton",
+   "file": "foton.json",
+   "group": "foton",
+   "country": "China",
+   "models": 3,
+   "generations": 0,
+   "engines": 0,
+   "bytes": 439
+  },
+  {
+   "name": "FSO",
+   "file": "fso.json",
+   "group": "fso",
+   "country": null,
+   "models": 6,
+   "generations": 6,
+   "engines": 16,
+   "bytes": 36515
+  },
+  {
+   "name": "GAC",
+   "file": "gac.json",
+   "group": "gac",
+   "country": "China",
+   "models": 11,
+   "generations": 0,
+   "engines": 0,
+   "bytes": 1248
+  },
+  {
+   "name": "GAZ",
+   "file": "gaz.json",
+   "group": "gaz",
+   "country": "Russia",
+   "models": 3,
+   "generations": 0,
+   "engines": 0,
+   "bytes": 435
+  },
+  {
+   "name": "Geely",
+   "file": "geely.json",
+   "group": "geely",
+   "country": null,
+   "models": 6,
+   "generations": 8,
+   "engines": 10,
+   "bytes": 22857
+  },
+  {
+   "name": "Genesis",
+   "file": "genesis.json",
+   "group": "genesis",
+   "country": null,
+   "models": 8,
+   "generations": 14,
+   "engines": 59,
+   "bytes": 144682
+  },
+  {
+   "name": "Geo",
+   "file": "geo.json",
+   "group": "geo",
+   "country": null,
+   "models": 16,
+   "generations": 16,
+   "engines": 19,
+   "bytes": 22025
+  },
+  {
+   "name": "Geometry",
+   "file": "geometry.json",
+   "group": "geometry",
+   "country": null,
+   "models": 3,
+   "generations": 0,
+   "engines": 0,
+   "bytes": 492
+  },
+  {
+   "name": "Ginetta",
+   "file": "ginetta.json",
+   "group": "ginetta",
+   "country": null,
+   "models": 10,
+   "generations": 10,
+   "engines": 3,
+   "bytes": 5864
+  },
+  {
+   "name": "GMC",
+   "file": "gmc.json",
+   "group": "gmc",
+   "country": null,
+   "models": 21,
+   "generations": 66,
+   "engines": 210,
+   "bytes": 491650
+  },
+  {
+   "name": "Gordon Murray Automotive",
+   "file": "gordon-murray-automotive.json",
+   "group": "gordon-murray-automotive",
+   "country": null,
+   "models": 2,
+   "generations": 2,
+   "engines": 2,
+   "bytes": 5244
+  },
+  {
+   "name": "Great Wall",
+   "file": "great-wall.json",
+   "group": "great-wall",
+   "country": "China",
+   "models": 4,
+   "generations": 0,
+   "engines": 0,
+   "bytes": 554
+  },
+  {
+   "name": "GTA",
+   "file": "gta.json",
+   "group": "gta",
+   "country": null,
+   "models": 1,
+   "generations": 1,
+   "engines": 1,
+   "bytes": 2552
+  },
+  {
+   "name": "Haval",
+   "file": "haval.json",
+   "group": "haval",
+   "country": "China",
+   "models": 7,
+   "generations": 0,
+   "engines": 0,
+   "bytes": 835
+  },
+  {
+   "name": "Hennessey",
+   "file": "hennessey.json",
+   "group": "hennessey",
+   "country": null,
+   "models": 4,
+   "generations": 0,
+   "engines": 0,
+   "bytes": 679
+  },
+  {
+   "name": "Hindustan",
+   "file": "hindustan.json",
+   "group": "hindustan",
+   "country": null,
+   "models": 3,
+   "generations": 3,
+   "engines": 9,
+   "bytes": 19790
+  },
+  {
+   "name": "Hispano Suiza",
+   "file": "hispano-suiza.json",
+   "group": "hispano-suiza",
+   "country": null,
+   "models": 6,
+   "generations": 0,
+   "engines": 0,
+   "bytes": 1004
+  },
+  {
+   "name": "Holden",
+   "file": "holden.json",
+   "group": "holden",
+   "country": null,
+   "models": 31,
+   "generations": 63,
+   "engines": 293,
+   "bytes": 724130
+  },
+  {
+   "name": "Honda",
+   "file": "honda.json",
+   "group": "honda",
+   "country": null,
+   "models": 52,
+   "generations": 203,
+   "engines": 619,
+   "bytes": 1621413
+  },
+  {
+   "name": "Hongqi",
+   "file": "hongqi.json",
+   "group": "hongqi",
+   "country": "China",
+   "models": 5,
+   "generations": 0,
+   "engines": 0,
+   "bytes": 634
+  },
+  {
+   "name": "Hummer",
+   "file": "hummer.json",
+   "group": "hummer",
+   "country": null,
+   "models": 8,
+   "generations": 8,
+   "engines": 12,
+   "bytes": 29449
+  },
+  {
+   "name": "Hyundai",
+   "file": "hyundai.json",
+   "group": "hyundai",
+   "country": null,
+   "models": 51,
+   "generations": 183,
+   "engines": 813,
+   "bytes": 2145789
+  },
+  {
+   "name": "Ineos",
+   "file": "ineos.json",
+   "group": "ineos",
+   "country": null,
+   "models": 1,
+   "generations": 1,
+   "engines": 2,
+   "bytes": 5368
+  },
+  {
+   "name": "Infiniti",
+   "file": "infiniti.json",
+   "group": "infiniti",
+   "country": null,
+   "models": 22,
+   "generations": 62,
+   "engines": 176,
+   "bytes": 459591
+  },
+  {
+   "name": "Invicta",
+   "file": "invicta.json",
+   "group": "invicta",
+   "country": null,
+   "models": 1,
+   "generations": 0,
+   "engines": 0,
+   "bytes": 244
+  },
+  {
+   "name": "Iran Khodro",
+   "file": "iran-khodro.json",
+   "group": "iran-khodro",
+   "country": "Iran",
+   "models": 6,
+   "generations": 0,
+   "engines": 0,
+   "bytes": 756
+  },
+  {
+   "name": "Isdera",
+   "file": "isdera.json",
+   "group": "isdera",
+   "country": null,
+   "models": 5,
+   "generations": 0,
+   "engines": 0,
+   "bytes": 809
+  },
+  {
+   "name": "Isuzu",
+   "file": "isuzu.json",
+   "group": "isuzu",
+   "country": null,
+   "models": 10,
+   "generations": 17,
+   "engines": 68,
+   "bytes": 170370
+  },
+  {
+   "name": "JAC",
+   "file": "jac.json",
+   "group": "jac",
+   "country": "China",
+   "models": 8,
+   "generations": 0,
+   "engines": 0,
+   "bytes": 927
+  },
+  {
+   "name": "Jaecoo",
+   "file": "jaecoo.json",
+   "group": "jaecoo",
+   "country": null,
+   "models": 8,
+   "generations": 8,
+   "engines": 7,
+   "bytes": 8806
+  },
+  {
+   "name": "Jaguar",
+   "file": "jaguar.json",
+   "group": "jaguar",
+   "country": null,
+   "models": 19,
+   "generations": 71,
+   "engines": 247,
+   "bytes": 677643
+  },
+  {
+   "name": "Jeep",
+   "file": "jeep.json",
+   "group": "jeep",
+   "country": null,
+   "models": 14,
+   "generations": 55,
+   "engines": 239,
+   "bytes": 613692
+  },
+  {
+   "name": "Jetour",
+   "file": "jetour.json",
+   "group": "jetour",
+   "country": "China",
+   "models": 4,
+   "generations": 0,
+   "engines": 0,
+   "bytes": 536
+  },
+  {
+   "name": "Karma",
+   "file": "karma.json",
+   "group": "karma",
+   "country": null,
+   "models": 2,
+   "generations": 2,
+   "engines": 2,
+   "bytes": 4918
+  },
+  {
+   "name": "KGM",
+   "file": "kgm.json",
+   "group": "kgm",
+   "country": null,
+   "models": 6,
+   "generations": 6,
+   "engines": 24,
+   "bytes": 69653
+  },
+  {
+   "name": "Kia",
+   "file": "kia.json",
+   "group": "kia",
+   "country": null,
+   "models": 47,
+   "generations": 141,
+   "engines": 629,
+   "bytes": 1642598
+  },
+  {
+   "name": "Koenigsegg",
+   "file": "koenigsegg.json",
+   "group": "koenigsegg",
+   "country": null,
+   "models": 11,
+   "generations": 14,
+   "engines": 14,
+   "bytes": 38716
+  },
+  {
+   "name": "KTM",
+   "file": "ktm.json",
+   "group": "ktm",
+   "country": null,
+   "models": 1,
+   "generations": 4,
+   "engines": 4,
+   "bytes": 9777
+  },
+  {
+   "name": "Lada",
+   "file": "lada.json",
+   "group": "lada",
+   "country": null,
+   "models": 9,
+   "generations": 11,
+   "engines": 35,
+   "bytes": 91648
+  },
+  {
+   "name": "Lamborghini",
+   "file": "lamborghini.json",
+   "group": "lamborghini",
+   "country": null,
+   "models": 22,
+   "generations": 74,
+   "engines": 83,
+   "bytes": 218782
+  },
+  {
+   "name": "Lancia",
+   "file": "lancia.json",
+   "group": "lancia",
+   "country": null,
+   "models": 27,
+   "generations": 50,
+   "engines": 206,
+   "bytes": 539904
+  },
+  {
+   "name": "Land Rover",
+   "file": "land-rover.json",
+   "group": "land-rover",
+   "country": null,
+   "models": 16,
+   "generations": 60,
+   "engines": 232,
+   "bytes": 629578
+  },
+  {
+   "name": "Leapmotor",
+   "file": "leapmotor.json",
+   "group": "leapmotor",
+   "country": "China",
+   "models": 4,
+   "generations": 0,
+   "engines": 0,
+   "bytes": 539
+  },
+  {
+   "name": "Lexus",
+   "file": "lexus.json",
+   "group": "lexus",
+   "country": null,
+   "models": 22,
+   "generations": 79,
+   "engines": 210,
+   "bytes": 553415
+  },
+  {
+   "name": "Li Auto",
+   "file": "li-auto.json",
+   "group": "li-auto",
+   "country": "China",
+   "models": 6,
+   "generations": 0,
+   "engines": 0,
+   "bytes": 737
+  },
+  {
+   "name": "Lightyear",
+   "file": "lightyear.json",
+   "group": "lightyear",
+   "country": null,
+   "models": 2,
+   "generations": 2,
+   "engines": 2,
+   "bytes": 4028
+  },
+  {
+   "name": "Ligier",
+   "file": "ligier.json",
+   "group": "ligier",
+   "country": null,
+   "models": 31,
+   "generations": 31,
+   "engines": 45,
+   "bytes": 48460
+  },
+  {
+   "name": "Lincoln",
+   "file": "lincoln.json",
+   "group": "lincoln",
+   "country": null,
+   "models": 15,
+   "generations": 47,
+   "engines": 129,
+   "bytes": 326007
+  },
+  {
+   "name": "Lister",
+   "file": "lister.json",
+   "group": "lister",
+   "country": null,
+   "models": 1,
+   "generations": 0,
+   "engines": 0,
+   "bytes": 235
+  },
+  {
+   "name": "Lotus",
+   "file": "lotus.json",
+   "group": "lotus",
+   "country": null,
+   "models": 14,
+   "generations": 33,
+   "engines": 78,
+   "bytes": 195365
+  },
+  {
+   "name": "Lucid",
+   "file": "lucid.json",
+   "group": "lucid",
+   "country": null,
+   "models": 2,
+   "generations": 2,
+   "engines": 5,
+   "bytes": 9031
+  },
+  {
+   "name": "Lynk & Co",
+   "file": "lynk-co.json",
+   "group": "lynk-co",
+   "country": "China",
+   "models": 6,
+   "generations": 0,
+   "engines": 0,
+   "bytes": 733
+  },
+  {
+   "name": "Mahindra",
+   "file": "mahindra.json",
+   "group": "mahindra",
+   "country": null,
+   "models": 4,
+   "generations": 4,
+   "engines": 10,
+   "bytes": 21594
+  },
+  {
+   "name": "Marussia",
+   "file": "marussia.json",
+   "group": "marussia",
+   "country": null,
+   "models": 2,
+   "generations": 2,
+   "engines": 6,
+   "bytes": 12507
+  },
+  {
+   "name": "Maruti Suzuki",
+   "file": "maruti-suzuki.json",
+   "group": "maruti-suzuki",
+   "country": null,
+   "models": 9,
+   "generations": 9,
+   "engines": 12,
+   "bytes": 29715
+  },
+  {
+   "name": "Maserati",
+   "file": "maserati.json",
+   "group": "maserati",
+   "country": null,
+   "models": 19,
+   "generations": 48,
+   "engines": 89,
+   "bytes": 230627
+  },
+  {
+   "name": "Maxus",
+   "file": "maxus.json",
+   "group": "maxus",
+   "country": null,
+   "models": 51,
+   "generations": 51,
+   "engines": 31,
+   "bytes": 43562
+  },
+  {
+   "name": "Maybach",
+   "file": "maybach.json",
+   "group": "maybach",
+   "country": null,
+   "models": 3,
+   "generations": 7,
+   "engines": 7,
+   "bytes": 21241
+  },
+  {
+   "name": "Mazda",
+   "file": "mazda.json",
+   "group": "mazda",
+   "country": null,
+   "models": 39,
+   "generations": 107,
+   "engines": 493,
+   "bytes": 1312022
+  },
+  {
+   "name": "McLaren",
+   "file": "mclaren.json",
+   "group": "mclaren",
+   "country": null,
+   "models": 23,
+   "generations": 28,
+   "engines": 29,
+   "bytes": 80622
+  },
+  {
+   "name": "Mercedes-AMG",
+   "file": "mercedes-amg.json",
+   "group": "mercedes-amg",
+   "country": null,
+   "models": 26,
+   "generations": 129,
+   "engines": 158,
+   "bytes": 410539
+  },
+  {
+   "name": "Mercedes-Benz",
+   "file": "mercedes-benz.json",
+   "group": "mercedes-benz",
+   "country": null,
+   "models": 88,
+   "generations": 410,
+   "engines": 2262,
+   "bytes": 6087414
+  },
+  {
+   "name": "Mercury",
+   "file": "mercury.json",
+   "group": "mercury",
+   "country": null,
+   "models": 10,
+   "generations": 15,
+   "engines": 33,
+   "bytes": 87085
+  },
+  {
+   "name": "MG",
+   "file": "mg.json",
+   "group": "mg",
+   "country": null,
+   "models": 17,
+   "generations": 31,
+   "engines": 96,
+   "bytes": 250051
+  },
+  {
+   "name": "MINI",
+   "file": "mini.json",
+   "group": "mini",
+   "country": null,
+   "models": 10,
+   "generations": 33,
+   "engines": 272,
+   "bytes": 730390
+  },
+  {
+   "name": "Mitsubishi",
+   "file": "mitsubishi.json",
+   "group": "mitsubishi",
+   "country": null,
+   "models": 28,
+   "generations": 110,
+   "engines": 351,
+   "bytes": 900734
+  },
+  {
+   "name": "Mitsuoka",
+   "file": "mitsuoka.json",
+   "group": "mitsuoka",
+   "country": null,
+   "models": 14,
+   "generations": 0,
+   "engines": 0,
+   "bytes": 1971
+  },
+  {
+   "name": "Morgan",
+   "file": "morgan.json",
+   "group": "morgan",
+   "country": null,
+   "models": 12,
+   "generations": 20,
+   "engines": 23,
+   "bytes": 56986
+  },
+  {
+   "name": "Morris",
+   "file": "morris.json",
+   "group": "morris",
+   "country": null,
+   "models": 64,
+   "generations": 64,
+   "engines": 82,
+   "bytes": 91181
+  },
+  {
+   "name": "Moskvitch",
+   "file": "moskvitch.json",
+   "group": "moskvitch",
+   "country": "Russia",
+   "models": 4,
+   "generations": 0,
+   "engines": 0,
+   "bytes": 540
+  },
+  {
+   "name": "NIO",
+   "file": "nio.json",
+   "group": "nio",
+   "country": null,
+   "models": 5,
+   "generations": 5,
+   "engines": 17,
+   "bytes": 40685
+  },
+  {
+   "name": "Nissan",
+   "file": "nissan.json",
+   "group": "nissan",
+   "country": null,
+   "models": 58,
+   "generations": 235,
+   "engines": 711,
+   "bytes": 1873204
+  },
+  {
+   "name": "Noble",
+   "file": "noble.json",
+   "group": "noble",
+   "country": null,
+   "models": 7,
+   "generations": 7,
+   "engines": 2,
+   "bytes": 4061
+  },
+  {
+   "name": "Oldsmobile",
+   "file": "oldsmobile.json",
+   "group": "oldsmobile",
+   "country": null,
+   "models": 7,
+   "generations": 12,
+   "engines": 19,
+   "bytes": 45509
+  },
+  {
+   "name": "Omoda",
+   "file": "omoda.json",
+   "group": "omoda",
+   "country": null,
+   "models": 1,
+   "generations": 1,
+   "engines": 1,
+   "bytes": 2586
+  },
+  {
+   "name": "Opel",
+   "file": "opel.json",
+   "group": "opel",
+   "country": null,
+   "models": 50,
+   "generations": 166,
+   "engines": 1293,
+   "bytes": 3495848
+  },
+  {
+   "name": "Ora",
+   "file": "ora.json",
+   "group": "ora",
+   "country": "China",
+   "models": 4,
+   "generations": 0,
+   "engines": 0,
+   "bytes": 554
+  },
+  {
+   "name": "Pagani",
+   "file": "pagani.json",
+   "group": "pagani",
+   "country": null,
+   "models": 7,
+   "generations": 11,
+   "engines": 11,
+   "bytes": 26452
+  },
+  {
+   "name": "Panoz",
+   "file": "panoz.json",
+   "group": "panoz",
+   "country": null,
+   "models": 5,
+   "generations": 5,
+   "engines": 6,
+   "bytes": 14344
+  },
+  {
+   "name": "Perodua",
+   "file": "perodua.json",
+   "group": "perodua",
+   "country": null,
+   "models": 5,
+   "generations": 10,
+   "engines": 24,
+   "bytes": 55007
+  },
+  {
+   "name": "Peugeot",
+   "file": "peugeot.json",
+   "group": "peugeot",
+   "country": null,
+   "models": 55,
+   "generations": 154,
+   "engines": 987,
+   "bytes": 2712634
+  },
+  {
+   "name": "Pininfarina",
+   "file": "pininfarina.json",
+   "group": "pininfarina",
+   "country": null,
+   "models": 2,
+   "generations": 2,
+   "engines": 2,
+   "bytes": 3844
+  },
+  {
+   "name": "Plymouth",
+   "file": "plymouth.json",
+   "group": "plymouth",
+   "country": null,
+   "models": 6,
+   "generations": 9,
+   "engines": 26,
+   "bytes": 61585
+  },
+  {
+   "name": "Polaris",
+   "file": "polaris.json",
+   "group": "polaris",
+   "country": null,
+   "models": 70,
+   "generations": 70,
+   "engines": 69,
+   "bytes": 83944
+  },
+  {
+   "name": "Polestar",
+   "file": "polestar.json",
+   "group": "polestar",
+   "country": null,
+   "models": 5,
+   "generations": 6,
+   "engines": 13,
+   "bytes": 25722
+  },
+  {
+   "name": "Pontiac",
+   "file": "pontiac.json",
+   "group": "pontiac",
+   "country": null,
+   "models": 18,
+   "generations": 53,
+   "engines": 130,
+   "bytes": 302201
+  },
+  {
+   "name": "Porsche",
+   "file": "porsche.json",
+   "group": "porsche",
+   "country": null,
+   "models": 99,
+   "generations": 304,
+   "engines": 446,
+   "bytes": 1264057
+  },
+  {
+   "name": "Praga",
+   "file": "praga.json",
+   "group": "praga",
+   "country": null,
+   "models": 18,
+   "generations": 0,
+   "engines": 0,
+   "bytes": 2468
+  },
+  {
+   "name": "Proton",
+   "file": "proton.json",
+   "group": "proton",
+   "country": null,
+   "models": 14,
+   "generations": 17,
+   "engines": 42,
+   "bytes": 103089
+  },
+  {
+   "name": "Puma",
+   "file": "puma.json",
+   "group": "puma",
+   "country": null,
+   "models": 2,
+   "generations": 2,
+   "engines": 0,
+   "bytes": 773
+  },
+  {
+   "name": "Qoros",
+   "file": "qoros.json",
+   "group": "qoros",
+   "country": null,
+   "models": 2,
+   "generations": 4,
+   "engines": 10,
+   "bytes": 24707
+  },
+  {
+   "name": "Ram",
+   "file": "ram.json",
+   "group": "ram",
+   "country": null,
+   "models": 3,
+   "generations": 24,
+   "engines": 133,
+   "bytes": 294376
+  },
+  {
+   "name": "Reliant",
+   "file": "reliant.json",
+   "group": "reliant",
+   "country": null,
+   "models": 25,
+   "generations": 25,
+   "engines": 29,
+   "bytes": 33172
+  },
+  {
+   "name": "Renault",
+   "file": "renault.json",
+   "group": "renault",
+   "country": null,
+   "models": 65,
+   "generations": 226,
+   "engines": 1248,
+   "bytes": 3349490
+  },
+  {
+   "name": "Rimac",
+   "file": "rimac.json",
+   "group": "rimac",
+   "country": null,
+   "models": 1,
+   "generations": 2,
+   "engines": 2,
+   "bytes": 4245
+  },
+  {
+   "name": "Rivian",
+   "file": "rivian.json",
+   "group": "rivian",
+   "country": null,
+   "models": 5,
+   "generations": 5,
+   "engines": 10,
+   "bytes": 22027
+  },
+  {
+   "name": "Rolls-Royce",
+   "file": "rolls-royce.json",
+   "group": "rolls-royce",
+   "country": null,
+   "models": 17,
+   "generations": 39,
+   "engines": 45,
+   "bytes": 108749
+  },
+  {
+   "name": "Rover",
+   "file": "rover.json",
+   "group": "rover",
+   "country": null,
+   "models": 1,
+   "generations": 1,
+   "engines": 3,
+   "bytes": 4938
+  },
+  {
+   "name": "RUF",
+   "file": "ruf.json",
+   "group": "ruf",
+   "country": null,
+   "models": 21,
+   "generations": 21,
+   "engines": 6,
+   "bytes": 12144
+  },
+  {
+   "name": "Saab",
+   "file": "saab.json",
+   "group": "saab",
+   "country": null,
+   "models": 13,
+   "generations": 32,
+   "engines": 287,
+   "bytes": 798724
+  },
+  {
+   "name": "Saipa",
+   "file": "saipa.json",
+   "group": "saipa",
+   "country": "Iran",
+   "models": 6,
+   "generations": 0,
+   "engines": 0,
+   "bytes": 743
+  },
+  {
+   "name": "Saleen",
+   "file": "saleen.json",
+   "group": "saleen",
+   "country": null,
+   "models": 2,
+   "generations": 2,
+   "engines": 2,
+   "bytes": 5542
+  },
+  {
+   "name": "Samsung",
+   "file": "samsung.json",
+   "group": "samsung",
+   "country": null,
+   "models": 3,
+   "generations": 4,
+   "engines": 7,
+   "bytes": 16272
+  },
+  {
+   "name": "Santana",
+   "file": "santana.json",
+   "group": "santana",
+   "country": null,
+   "models": 4,
+   "generations": 4,
+   "engines": 5,
+   "bytes": 13024
+  },
+  {
+   "name": "Saturn",
+   "file": "saturn.json",
+   "group": "saturn",
+   "country": null,
+   "models": 8,
+   "generations": 11,
+   "engines": 25,
+   "bytes": 62916
+  },
+  {
+   "name": "SCG",
+   "file": "scg.json",
+   "group": "scg",
+   "country": null,
+   "models": 3,
+   "generations": 0,
+   "engines": 0,
+   "bytes": 488
+  },
+  {
+   "name": "Scion",
+   "file": "scion.json",
+   "group": "scion",
+   "country": null,
+   "models": 8,
+   "generations": 10,
+   "engines": 19,
+   "bytes": 51226
+  },
+  {
+   "name": "Scout",
+   "file": "scout.json",
+   "group": "scout",
+   "country": null,
+   "models": 2,
+   "generations": 2,
+   "engines": 0,
+   "bytes": 801
+  },
+  {
+   "name": "SEAT",
+   "file": "seat.json",
+   "group": "seat",
+   "country": null,
+   "models": 29,
+   "generations": 81,
+   "engines": 608,
+   "bytes": 1621066
+  },
+  {
+   "name": "Seres",
+   "file": "seres.json",
+   "group": "seres",
+   "country": null,
+   "models": 5,
+   "generations": 5,
+   "engines": 5,
+   "bytes": 6005
+  },
+  {
+   "name": "Škoda",
+   "file": "skoda.json",
+   "group": "skoda",
+   "country": null,
+   "models": 36,
+   "generations": 106,
+   "engines": 660,
+   "bytes": 1748324
+  },
+  {
+   "name": "Smart",
+   "file": "smart.json",
+   "group": "smart",
+   "country": null,
+   "models": 14,
+   "generations": 33,
+   "engines": 80,
+   "bytes": 217138
+  },
+  {
+   "name": "Speranza",
+   "file": "speranza.json",
+   "group": "speranza",
+   "country": "Egypt",
+   "models": 8,
+   "generations": 0,
+   "engines": 0,
+   "bytes": 948
+  },
+  {
+   "name": "Spyker",
+   "file": "spyker.json",
+   "group": "spyker",
+   "country": null,
+   "models": 5,
+   "generations": 5,
+   "engines": 6,
+   "bytes": 14888
+  },
+  {
+   "name": "SsangYong",
+   "file": "ssangyong.json",
+   "group": "ssangyong",
+   "country": null,
+   "models": 10,
+   "generations": 20,
+   "engines": 83,
+   "bytes": 222987
+  },
+  {
+   "name": "Subaru",
+   "file": "subaru.json",
+   "group": "subaru",
+   "country": null,
+   "models": 29,
+   "generations": 98,
+   "engines": 271,
+   "bytes": 709925
+  },
+  {
+   "name": "Suzuki",
+   "file": "suzuki.json",
+   "group": "suzuki",
+   "country": null,
+   "models": 25,
+   "generations": 67,
+   "engines": 252,
+   "bytes": 680336
+  },
+  {
+   "name": "SWM",
+   "file": "swm.json",
+   "group": "swm",
+   "country": null,
+   "models": 11,
+   "generations": 11,
+   "engines": 12,
+   "bytes": 14075
+  },
+  {
+   "name": "Talbot",
+   "file": "talbot.json",
+   "group": "talbot",
+   "country": null,
+   "models": 27,
+   "generations": 27,
+   "engines": 17,
+   "bytes": 23891
+  },
+  {
+   "name": "Tank",
+   "file": "tank.json",
+   "group": "tank",
+   "country": "China",
+   "models": 4,
+   "generations": 0,
+   "engines": 0,
+   "bytes": 549
+  },
+  {
+   "name": "Tata",
+   "file": "tata.json",
+   "group": "tata",
+   "country": null,
+   "models": 11,
+   "generations": 15,
+   "engines": 40,
+   "bytes": 92370
+  },
+  {
+   "name": "Tatra",
+   "file": "tatra.json",
+   "group": "tatra",
+   "country": null,
+   "models": 58,
+   "generations": 58,
+   "engines": 8,
+   "bytes": 25788
+  },
+  {
+   "name": "Tesla",
+   "file": "tesla.json",
+   "group": "tesla",
+   "country": null,
+   "models": 6,
+   "generations": 15,
+   "engines": 44,
+   "bytes": 103826
+  },
+  {
+   "name": "Togg",
+   "file": "togg.json",
+   "group": "togg",
+   "country": null,
+   "models": 2,
+   "generations": 2,
+   "engines": 6,
+   "bytes": 15947
+  },
+  {
+   "name": "Toyota",
+   "file": "toyota.json",
+   "group": "toyota",
+   "country": null,
+   "models": 69,
+   "generations": 299,
+   "engines": 1047,
+   "bytes": 2768003
+  },
+  {
+   "name": "Trabant",
+   "file": "trabant.json",
+   "group": "trabant",
+   "country": "Germany",
+   "models": 2,
+   "generations": 0,
+   "engines": 0,
+   "bytes": 335
+  },
+  {
+   "name": "TVR",
+   "file": "tvr.json",
+   "group": "tvr",
+   "country": null,
+   "models": 10,
+   "generations": 15,
+   "engines": 35,
+   "bytes": 92078
+  },
+  {
+   "name": "UAZ",
+   "file": "uaz.json",
+   "group": "uaz",
+   "country": "Russia",
+   "models": 4,
+   "generations": 0,
+   "engines": 0,
+   "bytes": 535
+  },
+  {
+   "name": "Vauxhall",
+   "file": "vauxhall.json",
+   "group": "vauxhall",
+   "country": null,
+   "models": 33,
+   "generations": 67,
+   "engines": 390,
+   "bytes": 1057127
+  },
+  {
+   "name": "Venturi",
+   "file": "venturi.json",
+   "group": "venturi",
+   "country": null,
+   "models": 5,
+   "generations": 0,
+   "engines": 0,
+   "bytes": 773
+  },
+  {
+   "name": "VinFast",
+   "file": "vinfast.json",
+   "group": "vinfast",
+   "country": null,
+   "models": 2,
+   "generations": 2,
+   "engines": 6,
+   "bytes": 12551
+  },
+  {
+   "name": "Volkswagen",
+   "file": "volkswagen.json",
+   "group": "volkswagen",
+   "country": null,
+   "models": 82,
+   "generations": 284,
+   "engines": 1710,
+   "bytes": 4665097
+  },
+  {
+   "name": "Volvo",
+   "file": "volvo.json",
+   "group": "volvo",
+   "country": null,
+   "models": 53,
+   "generations": 114,
+   "engines": 847,
+   "bytes": 2347140
+  },
+  {
+   "name": "W Motors",
+   "file": "w-motors.json",
+   "group": "w-motors",
+   "country": null,
+   "models": 2,
+   "generations": 0,
+   "engines": 0,
+   "bytes": 393
+  },
+  {
+   "name": "Wartburg",
+   "file": "wartburg.json",
+   "group": "wartburg",
+   "country": "Germany",
+   "models": 2,
+   "generations": 0,
+   "engines": 0,
+   "bytes": 337
+  },
+  {
+   "name": "Westfield",
+   "file": "westfield.json",
+   "group": "westfield",
+   "country": null,
+   "models": 20,
+   "generations": 20,
+   "engines": 71,
+   "bytes": 66703
+  },
+  {
+   "name": "Wiesmann",
+   "file": "wiesmann.json",
+   "group": "wiesmann",
+   "country": null,
+   "models": 7,
+   "generations": 10,
+   "engines": 11,
+   "bytes": 31747
+  },
+  {
+   "name": "Wuling",
+   "file": "wuling.json",
+   "group": "wuling",
+   "country": "China",
+   "models": 4,
+   "generations": 0,
+   "engines": 0,
+   "bytes": 558
+  },
+  {
+   "name": "Xiaomi",
+   "file": "xiaomi.json",
+   "group": "xiaomi",
+   "country": null,
+   "models": 1,
+   "generations": 1,
+   "engines": 1,
+   "bytes": 2807
+  },
+  {
+   "name": "XPeng",
+   "file": "xpeng.json",
+   "group": "xpeng",
+   "country": null,
+   "models": 5,
+   "generations": 6,
+   "engines": 17,
+   "bytes": 42488
+  },
+  {
+   "name": "Yangwang",
+   "file": "yangwang.json",
+   "group": "yangwang",
+   "country": null,
+   "models": 1,
+   "generations": 0,
+   "engines": 0,
+   "bytes": 236
+  },
+  {
+   "name": "Yugo",
+   "file": "yugo.json",
+   "group": "yugo",
+   "country": "Serbia",
+   "models": 4,
+   "generations": 0,
+   "engines": 0,
+   "bytes": 529
+  },
+  {
+   "name": "Zastava",
+   "file": "zastava.json",
+   "group": "zastava",
+   "country": "Serbia",
+   "models": 5,
+   "generations": 0,
+   "engines": 0,
+   "bytes": 643
+  },
+  {
+   "name": "Zeekr",
+   "file": "zeekr.json",
+   "group": "zeekr",
+   "country": null,
+   "models": 4,
+   "generations": 4,
+   "engines": 12,
+   "bytes": 33529
+  },
+  {
+   "name": "Zender",
+   "file": "zender.json",
+   "group": "zender",
+   "country": null,
+   "models": 6,
+   "generations": 0,
+   "engines": 0,
+   "bytes": 921
+  },
+  {
+   "name": "Zenvo",
+   "file": "zenvo.json",
+   "group": "zenvo",
+   "country": null,
+   "models": 4,
+   "generations": 5,
+   "engines": 5,
+   "bytes": 12724
+  }
+ ]
+}
