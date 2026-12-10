@@ -88,3 +88,30 @@ test('readableText conserva el orden y quita navegación', () => {
   const t = C.readableText('[Skip to content](#a)\n# Timing belt - removal\n![img](x.png)\n1. Remove the [engine cover](/c).\n2. Slacken the tensioner.\nItem added to your cart\n2. Slacken the tensioner.\n© 2024 · · ·');
   assert.equal(t, 'Timing belt - removal\n1. Remove the engine cover.\n2. Slacken the tensioner.');
 });
+
+test('solo manuales de reparación: fuera usuario, accesorios, catálogos y fichas', () => {
+  const r = (id, t) => keep(id, t, arch('x'));
+  for (const [id, t] of [
+    [clio, "Renault 2009 Clio User's Manual"], [clio, 'Renault 2009 CLIO Specification'],
+    [corolla, "Toyota Corolla 2003 Owner's Manual"], [bmw, "BMW 2004, R-320CD, 2004 3 Series Owner's manual"],
+    [ibiza, 'Seat Ibiza 2004 Installation Manual for Double DIN kit'], [ibiza, 'Despiece. Seat. Ibiza 2004'],
+    [golf, 'Volkswagen Golf 1995 Betriebsanleitung'], [golf, 'VW Golf III 1994 manual del propietario'],
+    [golf, 'Volkswagen Golf 1993 radio Gamma manual'], [golf, 'VW Golf 1992 Prospekt'],
+  ]) assert.match(r(id, t).reason || '', /no es manual de reparación/, t);
+  for (const [id, t] of [[golf, 'Volkswagen 1995 Volkswagen Golf III GL Repair manual'], [ibiza, 'Seat Ibiza (02-08)'],
+    [golf, 'VW Golf III 1991-1997 Reparaturleitfaden Motor'], [clio, 'Renault Clio III 2006-2009 manual de taller']])
+    assert.equal(r(id, t).keep, true, t);
+});
+
+test('manuales completos frente a extractos (casos reales de archive.org)', () => {
+  // Extracto de 17 páginas y 477 KB que salía como único resultado del Golf III.
+  assert.equal(C.manualCompleteness({megabytes: 0.477}).level, 'extracto');
+  assert.equal(C.manualCompleteness({pages: 742}).level, 'completo');   // Bentley Golf III (préstamo)
+  assert.equal(C.manualCompleteness({pages: 298}).level, 'completo');   // Haynes Golf & Vento 92-96
+  assert.equal(C.manualCompleteness({megabytes: 208}).level, 'completo'); // Bentley 1999-2005, libre
+  assert.equal(C.manualCompleteness({pages: 60}).level, 'parcial');
+  assert.equal(C.manualCompleteness({}).level, 'desconocido');
+  const free742 = C.manualRank('completo', {pages: 742}), free298 = C.manualRank('completo', {pages: 298});
+  const partial = C.manualRank('parcial', {pages: 60}), lend = C.manualRank('completo', {pages: 742, lending: true});
+  assert.ok(free742 < free298 && free298 < partial && partial < lend, [free742, free298, partial, lend].join());
+});

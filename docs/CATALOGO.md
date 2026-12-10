@@ -143,6 +143,16 @@ Probado contra los servicios reales desde la web publicada el 10-12-2026 con sei
 
 Orden de las tarjetas: PDF de la generación → web libre de la generación. Las búsquedas en archive.org bajan de 18 a 12 consultas.
 
+**Manuales de reparación completos, interfaz limpia (V2.64).**
+- **Solo reparación.** Se descartan manuales de usuario o del propietario, de instalación de accesorios, de radio y navegación, catálogos, despieces, folletos y fichas técnicas. Los "owners workshop manual" de Haynes sí cuentan, porque son de taller.
+- **Completitud.** `RCCatalog.manualCompleteness` usa las páginas (metadato `imagecount` de archive.org o `numPages` de pdf.js) o, si no constan, el tamaño del PDF. Completo: ≥150 págs o ≥20 MB; parcial: 40–149 págs o 5–20 MB; por debajo, extracto. Cada tarjeta lo indica ("PDF · 640 págs · manual completo · archive.org").
+- **Orden.** Primero los completos de acceso libre, de más a menos páginas; después los parciales y, al final, los completos en préstamo.
+- **Préstamo.** Los manuales completos con derechos de autor que archive.org solo presta (1 hora, cuenta gratuita) aparecen con el botón "Pedir prestado y leer en archive.org". Incrustados solo mostrarían la portada, y la app no se salta ese préstamo.
+- **Extractos.** Los extractos, las páginas web sueltas y las guías de iFixit o Wikibooks van al desplegable "Extractos y procedimientos sueltos".
+- **Búsqueda.** La primera consulta a archive.org busca manuales completos con todos los nombres de la marca ("VW" o "Volkswagen") y colecciones de referencia: Haynes, Bentley, Chilton, Reparaturleitfaden, So wird's gemacht, Revue Technique y "manual de taller". `rcStrictMatch` y `rcPotentialDocument` entienden "VW" y el formato de años de Haynes "(92-96)".
+- **Interfaz.** Una línea de estado con el resumen, la lista de manuales y "Detalles de la búsqueda" plegado al final: mensajes técnicos, límites de servicio y "Importar manual".
+- **Fuentes retiradas.** OpenLibrary, Google Books, Stack Exchange, GitHub, Crossref y Zenodo solo daban referencias, nunca un manual legible.
+
 **Limitación conocida.** Sin denominaciones de generación ni códigos de chasis en el dataset, un título sin años como "Bentley BMW 3 Series (E36)" no se puede descartar para un E46. El filtro estricto que ya existía (`rcStrictMatch`) exige años coincidentes o código de motor, así que la mayoría de estos documentos no llega a mostrarse.
 
 ## 8. Cambios respecto a la versión anterior
@@ -155,10 +165,10 @@ Orden de las tarjetas: PDF de la generación → web libre de la generación. La
 ## 9. Pruebas
 
 ```bash
-node --test tests/*.test.mjs                 # 28 pruebas unitarias con fixtures y resultados reales
+node --test tests/*.test.mjs                 # 30 pruebas unitarias con fixtures y resultados reales
 node tests/search-regression.mjs             # regresión existente de RC DeepSearch
 python3 tests/e2e_selector.py /tmp/vmm       # selector: 33 comprobaciones en Chromium (requiere playwright)
-python3 tests/e2e_manual_search.py /tmp/vmm <pdfjs-dist>  # buscador: 20 comprobaciones (pdfjs-dist 3.11.174 opcional, para probar el visor)
+python3 tests/e2e_manual_search.py /tmp/vmm <pdfjs-dist>  # buscador: 26 comprobaciones (pdfjs-dist 3.11.174 opcional, para probar el visor)
 ```
 
 Los fixtures de `tests/fixtures/` son extractos sin modificar del commit `ad1d976` (ODbL 1.0).

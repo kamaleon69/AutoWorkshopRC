@@ -61,8 +61,13 @@ WEB = [  # (título, url, contenido bruto) — reales salvo el cuerpo, abreviado
      'VW Golf III Reparaturleitfaden Zahnriemen Ausbau Einbau Anzugsdrehmoment 1993'),
 ]
 ARCHIVE = [
+    # Completo y libre (ficticio, con la forma de los de la colección "manuals").
+    {'identifier': 'vw-golf-iii-1992-1997-workshop-manual', 'title': 'VW Golf III 1992-1997 Workshop Manual (all engines)', 'description': 'Complete workshop manual Golf III'},
+    # Real: Haynes Golf & Vento 92-96, libro en préstamo (298 págs).
+    {'identifier': 'vwgolfvento9296s0000john', 'title': 'VW Golf and Vento (92-96) Service and Repair Manual', 'description': 'Haynes'},
     {'identifier': 'manualzz-id-1092253', 'title': 'Volkswagen 1995 Volkswagen Golf III GL Repair manual', 'description': 'Golf III repair manual'},
     {'identifier': 'manualzilla-id-7410735', 'title': 'Volkswagen 1995 Volkswagen Golf III GL Repair manual', 'description': 'Golf III repair manual'},
+    {'identifier': 'golf3-owners-1995', 'title': "Volkswagen Golf 1995 Owner's Manual", 'description': 'Golf III owners manual repair maintenance'},
     {'identifier': 'vwgolf1-1978', 'title': 'Volkswagen Golf 1974-1983 workshop manual', 'description': 'Golf I'},
 ]
 state = {'tavily': 'ok', 'tavily_calls': 0}
@@ -102,7 +107,11 @@ def route(r):
         return r.fulfill(status=200, body=json.dumps({'response': {'numFound': len(ARCHIVE), 'docs': docs}}), headers=cors)
     if url.startswith('https://archive.org/metadata/'):
         ident = url.rsplit('/', 1)[1]
-        return r.fulfill(status=200, body=json.dumps({'metadata': {'title': ident}, 'files': [{'name': ident + '.pdf'}]}), headers=cors)
+        meta = {
+            'vw-golf-iii-1992-1997-workshop-manual': ({'imagecount': '640'}, [{'name': 'golf3.pdf', 'size': '98000000'}]),
+            'vwgolfvento9296s0000john': ({'imagecount': '298', 'access-restricted-item': 'true'}, [{'name': 'x.pdf', 'size': '37000000', 'private': 'true'}, {'name': 'x_encrypted.pdf', 'size': '37000000'}]),
+        }.get(ident, ({}, [{'name': ident + '.pdf', 'size': '477394'}]))
+        return r.fulfill(status=200, body=json.dumps({'metadata': {'title': ident, **meta[0]}, 'files': meta[1]}), headers=cors)
     return r.abort()
 
 
@@ -135,21 +144,28 @@ with sync_playwright() as p:
     cs = cards(page)
     titles = [c['t'] for c in cs]
     check('descarta Golf I (1974-1984) web y archivo', not any('Golf 1' in t or '1974' in t for t in titles), titles)
+    check('descarta manual del propietario', not any("Owner's" in t for t in titles), titles)
     check('descarta anuncio de todocoleccion', not any('todocoleccion' in t for t in titles))
     check('descarta página del Vento', not any('VW Ve' in t for t in titles))
-    check('manual de dos espejos aparece una sola vez', sum('Golf III GL' in t for t in titles) == 1, titles)
+    check('manual de dos espejos aparece una sola vez', page.locator('#rcManualResults details[data-rc-manual-rank]', has_text='Golf III GL').count() == 1)
     check('orden por relevancia (rangos no decrecientes)', [c['r'] for c in cs] == sorted(c['r'] for c in cs), [(c['r'], c['t'][:30]) for c in cs])
-    check('el PDF de la generación va primero', cs and 'Golf III GL' in cs[0]['t'], titles[:2])
-    check('no aparecen tiendas ni páginas de pago', not any(k in t for t in titles for k in ('OEM Service', 'Best Books')), titles)
+    check('primero el manual completo de acceso libre', bool(cs) and cs[0]['t'].startswith('VW Golf III 1992-1997 Workshop Manual') and '640 págs · manual completo' in cs[0]['t'], titles[:2])
+    lend = page.locator('#rcManualResults > details[data-rc-lending]')
+    lend_ok = lend.count() == 1 and 'Golf and Vento' in lend.text_content() and lend.locator('a.rc-borrow').count() == 1 and lend.locator('iframe').count() == 0
+    check('manual completo en préstamo, detrás y con botón de préstamo', lend_ok and cs[0]['t'] != lend.locator('summary').text_content(), titles)
+    frag = page.locator('.rc-frag-box')
+    check('el extracto de 17 páginas va a «Extractos»', frag.locator('details', has_text='Golf III GL').count() == 1 and not any('Golf III GL' in t for t in titles), titles)
     first = page.locator('#rcManualResults > details[data-rc-manual-rank]').first
     check('primer manual abierto', first.evaluate('e=>e.open'))
-    check('visor de archive.org cargado dentro de la web', first.locator('iframe.rc-viewer').get_attribute('src') == 'https://archive.org/embed/manualzz-id-1092253')
-    check('resto de visores sin cargar hasta abrirlos', page.eval_on_selector_all('#rcManualResults > details:not([open]) iframe.rc-viewer[src]', 'e=>e.length') == 0)
-    wiki = next((c for c in cs if 'timing belt replacement' in c['t']), None)
-    check('página libre de la generación: texto completo en la tarjeta', wiki and wiki['body'].startswith('VW Golf III timing belt - removal') and '2. Slacken the tensioner' in wiki['body'] and 'Skip' not in wiki['body'], wiki)
-    pdfcard = page.locator('#rcManualResults > details', has_text='Reparaturleitfaden Zahnriemen')
+    check('visor de archive.org cargado dentro de la web', first.locator('iframe.rc-viewer').get_attribute('src') == 'https://archive.org/embed/vw-golf-iii-1992-1997-workshop-manual')
+    check('resto de visores sin cargar hasta abrirlos', page.eval_on_selector_all('#rcManualResults details:not([open]) iframe.rc-viewer[src]', 'e=>e.length') == 0)
+    wiki = frag.locator('details', has_text='timing belt replacement')
+    check('página web suelta en «Extractos», con su texto completo', wiki.count() == 1 and wiki.locator('.rc-read').text_content().startswith('VW Golf III timing belt - removal'))
+    pdfcard = frag.locator('details', has_text='Reparaturleitfaden Zahnriemen')
+    check('PDF web de 6 págs marcado como extracto', pdfcard.count() == 1 and '6 págs · extracto' in pdfcard.locator('summary').text_content())
     check('PDF de otra web encontrado', pdfcard.count() == 1)
     if pdfcard.count():
+        frag.evaluate('e=>{e.open=true}')
         pdfcard.evaluate('e=>{e.open=true}')
         pdfcard.locator('.rc-pdf canvas').first.wait_for(timeout=20000)
         check('PDF dibujado con pdf.js (4 de 6 páginas)', pdfcard.locator('.rc-pdf canvas').count() == 4)
@@ -157,10 +173,15 @@ with sync_playwright() as p:
         page.wait_for_function("document.querySelectorAll('#rcManualResults .rc-pdf canvas').length===6", timeout=20000)
         check('"Ver más páginas" carga el resto', pdfcard.locator('.rc-pdf canvas').count() == 6)
         pdfcard.screenshot(path=str(ROOT / 'tests' / 'screenshots' / 'pdf-integrado.png'))
-    summary = out.locator(':scope > p').first.inner_text()
-    check('resumen coherente con las tarjetas', f'{len(cs)} documentos candidatos' in summary and '1 PDF en archive.org' in summary and 'de pago' not in summary, summary)
-    diag = out.inner_text()
-    check('diagnóstico explica los descartes', 'No mostrados' in diag and 'de pago o tienda' in diag, diag[-300:])
+    summary = out.locator(':scope > p.rc-status').inner_text()
+    check('resumen claro: completos, préstamo y extractos', summary.startswith(f'{len(cs)} manuales de reparación de tu modelo') and '1 completo para leer aquí' in summary and '1 en préstamo' in summary and 'extractos sueltos' in summary, summary)
+    visible = [c.evaluate("e=>e.tagName+'.'+e.className") for c in out.locator(':scope > *').all()]
+    check('vista limpia: estado, manuales, extractos y detalles plegados', all(v.split('.')[0] in ('P', 'DETAILS') for v in visible) and visible[-1] == 'DETAILS.rc-diag-box' and 'DETAILS.rc-frag-box' in visible and not page.locator('.rc-diag-box').evaluate('e=>e.open'), visible)
+    diag = out.text_content()
+    check('detalles explican los descartes', 'No mostrados' in diag and 'de pago o tienda' in diag, diag[-300:])
+    check('importar manual dentro de los detalles', page.locator('.rc-diag-box details', has_text='Importar manual').count() == 1)
+    check('distintivo de tipo en cada tarjeta', all(page.locator('#rcManualResults > details[data-rc-manual-rank] > summary .rc-badge').count() == len(cs) for _ in [0]))
+    page.locator('#rcManualResults').screenshot(path=str(ROOT / 'tests' / 'screenshots' / 'buscador-limpio.png'))
 
     # Límite de Tavily: aviso claro y sin reintentos durante la pausa
     state['tavily'] = 'down'
@@ -168,8 +189,8 @@ with sync_playwright() as p:
     run_search(page)
     calls = state['tavily_calls']
     txt = page.locator('#rcManualResults').inner_text()
-    check('límite de Tavily: aviso en el resumen', 'límite de uso' in page.locator('#rcManualResults > p').first.inner_text().lower(), txt[:300])
-    check('límite de Tavily: el archivo sigue dando resultados', any('Golf III GL' in c['t'] for c in cards(page)))
+    check('límite de Tavily: aviso en los detalles', 'límite de uso' in page.locator('.rc-diag-box').text_content().lower())
+    check('límite de Tavily: el archivo sigue dando resultados', any('Workshop Manual' in c['t'] for c in cards(page)))
     run_search(page)
     check('límite de Tavily: no reintenta durante la pausa', state['tavily_calls'] == calls, f"{calls} → {state['tavily_calls']}")
     check('sin errores de JavaScript', not errors, '; '.join(errors))
