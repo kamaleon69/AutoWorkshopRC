@@ -1,6 +1,6 @@
 """Prueba de navegador del buscador de manuales ("Buscar manual de taller").
 
-Uso: python3 tests/e2e_manual_search.py <ruta-al-clon-de-vehicle-makes-models>
+Uso: python3 tests/e2e_manual_search.py <clon-de-vehicle-makes-models> [<carpeta de pdfjs-dist 3.11.174>]
 
 Simula Tavily y archive.org con títulos y URLs REALES obtenidos el 10-12-2026 desde la
 web publicada (Golf 3 Doors 1991, 1.9 TDI). El resto de servicios externos se bloquea.
@@ -18,6 +18,22 @@ from playwright.sync_api import sync_playwright, expect
 
 ROOT = Path(__file__).resolve().parent.parent
 DATA = Path(sys.argv[1]) / 'data' / 'json'
+PDFJS = Path(sys.argv[2]) if len(sys.argv) > 2 else None
+
+
+def make_pdf():
+    from io import BytesIO
+    from reportlab.pdfgen import canvas
+    buf = BytesIO()
+    c = canvas.Canvas(buf)
+    for n in (1, 2, 3, 4, 5, 6):
+        c.drawString(72, 760, f'VW Golf III 1991-1997 - Zahnriemen Seite {n}')
+        c.showPage()
+    c.save()
+    return buf.getvalue()
+
+
+PDF = make_pdf()
 handler = functools.partial(http.server.SimpleHTTPRequestHandler, directory=str(ROOT))
 handler.log_message = lambda *a: None
 server = http.server.ThreadingHTTPServer(('127.0.0.1', 0), handler)
@@ -38,6 +54,11 @@ WEB = [  # (título, url, contenido bruto) — reales salvo el cuerpo, abreviado
      'VW Golf und Vento Werkstatthandbuch 1993. Ausbau Einbau Anzugsdrehmoment'),
     ('Volkswagen Golf Workshop, Service & Repair Manuals – Free Haynes Alternative', 'https://workshop-manuals.com/volkswagen/golf',
      'Volkswagen Golf workshop manual covering 1985 to 2020 models. Removal and installation of the timing belt, tightening torque values, special tools.'),
+    # Ficticios (no proceden de la búsqueda real): página libre y PDF libre de la generación.
+    ('VW Golf III 1991-1997 timing belt replacement - workshop manual', 'https://wiki.example.org/vw-golf-iii-timing-belt',
+     '[Skip to content](#a)\n# VW Golf III timing belt - removal and installation\n1. Remove the engine cover.\n2. Slacken the tensioner. Tightening torque 20 Nm.\n3. Remove the belt. Special tools: T10020.'),
+    ('VW Golf III 1991-1997 Reparaturleitfaden Zahnriemen (PDF)', 'https://docs.example.org/golf3-zahnriemen.pdf',
+     'VW Golf III Reparaturleitfaden Zahnriemen Ausbau Einbau Anzugsdrehmoment 1993'),
 ]
 ARCHIVE = [
     {'identifier': 'manualzz-id-1092253', 'title': 'Volkswagen 1995 Volkswagen Golf III GL Repair manual', 'description': 'Golf III repair manual'},
@@ -69,6 +90,12 @@ def route(r):
             return r.fulfill(status=200, body=json.dumps({'results': []}), headers=cors)
         res = [{'title': t, 'url': u, 'content': raw[:200], 'raw_content': raw} for t, u, raw in WEB]
         return r.fulfill(status=200, body=json.dumps({'results': res}), headers=cors)
+    if url == 'https://docs.example.org/golf3-zahnriemen.pdf':
+        return r.fulfill(status=200, body=PDF, headers={'access-control-allow-origin': '*', 'content-type': 'application/pdf'})
+    if url.startswith('https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/') and PDFJS:
+        return r.fulfill(status=200, body=(PDFJS / 'build' / url.rsplit('/', 1)[1]).read_bytes(), headers={'content-type': 'text/javascript', 'access-control-allow-origin': '*'})
+    if url.startswith('https://archive.org/embed/'):
+        return r.fulfill(status=200, body='<html><body>visor archive.org</body></html>', headers={'content-type': 'text/html'})
     if url.startswith('https://archive.org/advancedsearch.php'):
         page = int(parse_qs(urlparse(url).query).get('page', ['1'])[0])
         docs = ARCHIVE if page == 1 else []
@@ -87,7 +114,7 @@ def run_search(page):
 
 def cards(page):
     return page.eval_on_selector_all('#rcManualResults > details[data-rc-manual-rank]',
-                                     "els=>els.map(e=>({t:e.querySelector('summary').textContent,r:+e.dataset.rcManualRank,a:e.dataset.rcAccess,n:e.querySelector('p')?.textContent||'',body:e.querySelector('.rc-doc-text')?.textContent||''}))")
+                                     "els=>els.map(e=>({t:e.querySelector('summary').textContent,r:+e.dataset.rcManualRank,a:e.dataset.rcAccess,n:e.querySelector('p')?.textContent||'',body:e.querySelector('.rc-read,.rc-doc-text')?.textContent||''}))")
 
 
 with sync_playwright() as p:
@@ -113,15 +140,27 @@ with sync_playwright() as p:
     check('manual de dos espejos aparece una sola vez', sum('Golf III GL' in t for t in titles) == 1, titles)
     check('orden por relevancia (rangos no decrecientes)', [c['r'] for c in cs] == sorted(c['r'] for c in cs), [(c['r'], c['t'][:30]) for c in cs])
     check('el PDF de la generación va primero', cs and 'Golf III GL' in cs[0]['t'], titles[:2])
-    shop = next((c for c in cs if 'factorymanuals' in c['t'] or 'OEM Service' in c['t']), None)
-    check('tienda marcada de pago', shop and shop['a'] == 'pago' and 'De pago' in shop['n'], shop)
-    check('página general con años de otras generaciones no se muestra', not any('Free Haynes' in t for t in titles))
-    tmb = next((c for c in cs if 'Best Books' in c['t']), None)
-    check('extracto legible sin menús', tmb and tmb['body'].startswith('VW Golf 3 & Vento') and 'cart' not in tmb['body'], tmb and tmb['body'][:120])
+    check('no aparecen tiendas ni páginas de pago', not any(k in t for t in titles for k in ('OEM Service', 'Best Books')), titles)
+    first = page.locator('#rcManualResults > details[data-rc-manual-rank]').first
+    check('primer manual abierto', first.evaluate('e=>e.open'))
+    check('visor de archive.org cargado dentro de la web', first.locator('iframe.rc-viewer').get_attribute('src') == 'https://archive.org/embed/manualzz-id-1092253')
+    check('resto de visores sin cargar hasta abrirlos', page.eval_on_selector_all('#rcManualResults > details:not([open]) iframe.rc-viewer[src]', 'e=>e.length') == 0)
+    wiki = next((c for c in cs if 'timing belt replacement' in c['t']), None)
+    check('página libre de la generación: texto completo en la tarjeta', wiki and wiki['body'].startswith('VW Golf III timing belt - removal') and '2. Slacken the tensioner' in wiki['body'] and 'Skip' not in wiki['body'], wiki)
+    pdfcard = page.locator('#rcManualResults > details', has_text='Reparaturleitfaden Zahnriemen')
+    check('PDF de otra web encontrado', pdfcard.count() == 1)
+    if pdfcard.count():
+        pdfcard.evaluate('e=>{e.open=true}')
+        pdfcard.locator('.rc-pdf canvas').first.wait_for(timeout=20000)
+        check('PDF dibujado con pdf.js (4 de 6 páginas)', pdfcard.locator('.rc-pdf canvas').count() == 4)
+        pdfcard.locator('.rc-pdf-more').click()
+        page.wait_for_function("document.querySelectorAll('#rcManualResults .rc-pdf canvas').length===6", timeout=20000)
+        check('"Ver más páginas" carga el resto', pdfcard.locator('.rc-pdf canvas').count() == 6)
+        pdfcard.screenshot(path=str(ROOT / 'tests' / 'screenshots' / 'pdf-integrado.png'))
     summary = out.locator(':scope > p').first.inner_text()
-    check('resumen coherente con las tarjetas', f'{len(cs)} documentos candidatos' in summary and '1 PDF en archive.org' in summary, summary)
+    check('resumen coherente con las tarjetas', f'{len(cs)} documentos candidatos' in summary and '1 PDF en archive.org' in summary and 'de pago' not in summary, summary)
     diag = out.inner_text()
-    check('diagnóstico explica los descartes', 'Otro vehículo o anuncio' in diag, diag[-300:])
+    check('diagnóstico explica los descartes', 'No mostrados' in diag and 'de pago o tienda' in diag, diag[-300:])
 
     # Límite de Tavily: aviso claro y sin reintentos durante la pausa
     state['tavily'] = 'down'

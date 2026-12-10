@@ -133,7 +133,15 @@ Probado contra los servicios reales desde la web publicada el 10-12-2026 con sei
 | loc.gov bloqueado siempre por CORS; Google Books en 429 | loc.gov retirado; Google Books se desactiva en la sesión tras un 429 o 403 |
 | Tras unas 15 búsquedas, Tavily (modo gratuito sin clave) responde 429, también a través del Worker, y la app lo mostraba como "Red/CORS" | Se detecta, se pausa la búsqueda web 5 minutos sin reintentar y el resumen lo dice. Archive.org y el resto de fuentes siguen funcionando |
 
-Orden de las tarjetas: PDF de la generación → web libre de la generación → documentos parciales o genéricos → tiendas de pago. Las búsquedas en archive.org bajan de 18 a 12 consultas.
+**Solo manuales de tu modelo, legibles en la web (V2.63).** Se muestran únicamente los documentos del modelo seleccionado cuyo título o URL indica años de la generación, que además puedan leerse dentro de la app (`RCCatalog.isOwnModelDocument`). No se muestran tiendas, muros de pago, documentos genéricos del modelo ni los que solo coinciden en un año de transición; el diagnóstico indica cuántos se han descartado y por qué. Sin generación seleccionada (modelo escrito a mano) basta con el modelo.
+
+- **PDF de archive.org:** se muestran con el visor oficial incrustado (`archive.org/embed/<id>`), con paginación, sin salir de la web.
+- **PDF de otras webs:** se descargan (hasta 30 MB, solo si la web lo permite por CORS) y se dibujan con pdf.js 3.11.174 desde cdnjs, de 4 en 4 páginas. Funciona también en móvil, donde un PDF dentro de un iframe no se muestra.
+- **Páginas web:** el texto completo, limpio de menús y enlaces, aparece dentro de la tarjeta.
+- El primer resultado se abre solo; los demás visores se cargan al abrir su tarjeta. El enlace de descarga y la fuente quedan como dato secundario.
+- `rcStrictMatch` acepta abreviaturas de marca ("VW" por Volkswagen).
+
+Orden de las tarjetas: PDF de la generación → web libre de la generación. Las búsquedas en archive.org bajan de 18 a 12 consultas.
 
 **Limitación conocida.** Sin denominaciones de generación ni códigos de chasis en el dataset, un título sin años como "Bentley BMW 3 Series (E36)" no se puede descartar para un E46. El filtro estricto que ya existía (`rcStrictMatch`) exige años coincidentes o código de motor, así que la mayoría de estos documentos no llega a mostrarse.
 
@@ -147,10 +155,10 @@ Orden de las tarjetas: PDF de la generación → web libre de la generación →
 ## 9. Pruebas
 
 ```bash
-node --test tests/*.test.mjs                 # 26 pruebas unitarias con fixtures y resultados reales
+node --test tests/*.test.mjs                 # 28 pruebas unitarias con fixtures y resultados reales
 node tests/search-regression.mjs             # regresión existente de RC DeepSearch
 python3 tests/e2e_selector.py /tmp/vmm       # selector: 33 comprobaciones en Chromium (requiere playwright)
-python3 tests/e2e_manual_search.py /tmp/vmm  # buscador de manuales: 15 comprobaciones
+python3 tests/e2e_manual_search.py /tmp/vmm <pdfjs-dist>  # buscador: 20 comprobaciones (pdfjs-dist 3.11.174 opcional, para probar el visor)
 ```
 
 Los fixtures de `tests/fixtures/` son extractos sin modificar del commit `ad1d976` (ODbL 1.0).
