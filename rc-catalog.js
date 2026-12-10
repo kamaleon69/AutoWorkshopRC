@@ -502,9 +502,9 @@
   }
 
   const DOC_TERMS = {
-    en: ['workshop manual', 'service manual', 'repair manual'],
+    en: ['workshop manual', 'factory repair manual', 'technical manual'],
     es: ['manual de taller', 'manual de reparación'],
-    de: ['Reparaturleitfaden', 'Werkstatthandbuch'],
+    de: ['Reparaturleitfaden', 'Werkstatthandbuch', 'Selbststudienprogramm'],
     fr: ["manuel d'atelier", 'revue technique'],
     it: ['manuale officina'],
   };
@@ -596,12 +596,23 @@
    *  - marca las tiendas y muros de pago como "pago".
    * Devuelve {keep, reason, access:'libre'|'pago', scope:'generación'|'genérico', rank}.
    */
+  /**
+   * Manuales de servicio para aficionados (Haynes, Chilton, Clymer, "Service and Repair
+   * Manual", "So wird's gemacht"…): no son documentación técnica de taller y se descartan.
+   * Sirve para títulos, rutas y el texto de la portada.
+   */
+  const SERVICE_MANUAL = /\bservice\s*(?:&|and|\+)\s*repair\b|\bservice\s+manuals?\b|\bservice\s+guide\b|\bmanual(?:es)?\s+de\s+servicio\b|\bhaynes\b|\bchilton'?s?\b|\bclymer\b|\bowners?'?\s+workshop\s+manual|\bmanuel\s+de\s+service\b|\bmanuale\s+(?:di\s+)?servizio\b|\bso\s+wird'?s?\s+gemacht\b|jetzt\s+helfe\s+ich\s+mir\s+selbst/i;
+  function isServiceManual(text) {
+    return SERVICE_MANUAL.test(String(text || '').replace(/[_-]+/g, ' '));
+  }
+
   function classifyDocument({title = '', url = '', snippet = '', body = ''} = {}, id = {}) {
     let host = '';
     try { host = new URL(url).hostname.replace(/^www\./, ''); } catch { host = ''; }
     const t = docTokens(title, url);
     if (MARKETPLACE.test(host) || MARKET_TEXT.test(title)) return {keep: false, reason: 'anuncio o subasta'};
     if (NOT_REPAIR.test(title) || NOT_REPAIR.test(t.path)) return {keep: false, reason: 'no es manual de reparación (usuario, accesorios o catálogo)'};
+    if (isServiceManual(title) || isServiceManual(t.path)) return {keep: false, reason: 'manual de servicio (Haynes, Chilton…), no es documentación técnica'};
 
     const model = norm(String(id.model || '').split('/')[0]);
     if (model) {
@@ -899,7 +910,7 @@
     cylindersText, displacementCc, engineCode, valves, provenance, shortEngineName, buildMakeIndex,
     yearsText, generationCoversYear, searchGenerations, yearOptions, engineSummary, engineOptions,
     engineSheet, vehicleIdentity, deepSearchQueries, documentMatch, manualEngine,
-    classifyDocument, documentKey, cleanExcerpt, isOwnModelDocument, readableText, brandNames, manualCompleteness, manualRank,
+    classifyDocument, isServiceManual, documentKey, cleanExcerpt, isOwnModelDocument, readableText, brandNames, manualCompleteness, manualRank,
     wikiModelName, parsePeriod, parseWikiEngineTables, matchWikiEngines, wikiEngineFacts,
   };
 });
