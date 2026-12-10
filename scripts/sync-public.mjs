@@ -8,8 +8,8 @@ import {createHash} from 'node:crypto';
 import {dirname, join} from 'node:path';
 import {fileURLToPath} from 'node:url';
 
-export const SYNCED = ['index.html', 'rc-catalog.js', 'rc-files.js', 'catalog/index.json'];
-const VERSIONED = ['rc-catalog.js', 'rc-files.js'];
+export const SYNCED = ['index.html', 'rc-catalog.js', 'rc-files.js', 'rc-repair.js', 'catalog/index.json'];
+const VERSIONED = ['rc-catalog.js', 'rc-files.js', 'rc-repair.js'];
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const check = process.argv.includes('--check');
 const indexPath = join(root, 'index.html');
