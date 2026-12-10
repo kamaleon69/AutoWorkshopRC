@@ -111,7 +111,14 @@ def route(r):
             'vw-golf-iii-1992-1997-workshop-manual': ({'imagecount': '640'}, [{'name': 'golf3.pdf', 'size': '98000000'}]),
             'vwgolfvento9296s0000john': ({'imagecount': '298', 'access-restricted-item': 'true'}, [{'name': 'x.pdf', 'size': '37000000', 'private': 'true'}, {'name': 'x_encrypted.pdf', 'size': '37000000'}]),
         }.get(ident, ({}, [{'name': ident + '.pdf', 'size': '477394'}]))
-        return r.fulfill(status=200, body=json.dumps({'metadata': {'title': ident, **meta[0]}, 'files': meta[1]}), headers=cors)
+        return r.fulfill(status=200, body=json.dumps({'server': 'ia800000.us.archive.org', 'dir': '/1/items/' + ident, 'metadata': {'title': ident, **meta[0]}, 'files': meta[1]}), headers=cors)
+    if url.startswith('https://ia800000.us.archive.org/fulltext/inside.php'):
+        from urllib.parse import parse_qs as pq
+        qs = pq(urlparse(url).query)
+        state.setdefault('inside', []).append(qs['q'][0])
+        found = {'timing belt': [(118, 'Timing belt - removal, inspection and refitting'), (119, 'Refit the timing belt')], 'Zahnriemen': []}
+        m = [{'text': t, 'par': [{'page': pg}]} for pg, t in found.get(qs['q'][0], [])]
+        return r.fulfill(status=200, body=json.dumps({'matches': m}), headers=cors)
     return r.abort()
 
 
@@ -155,9 +162,25 @@ with sync_playwright() as p:
     check('manual completo en préstamo, detrás y con botón de préstamo', lend_ok and cs[0]['t'] != lend.locator('summary').text_content(), titles)
     frag = page.locator('.rc-frag-box')
     check('el extracto de 17 páginas va a «Extractos»', frag.locator('details', has_text='Golf III GL').count() == 1 and not any('Golf III GL' in t for t in titles), titles)
-    first = page.locator('#rcManualResults > details[data-rc-manual-rank]').first
-    check('primer manual abierto', first.evaluate('e=>e.open'))
-    check('visor de archive.org cargado dentro de la web', first.locator('iframe.rc-viewer').get_attribute('src') == 'https://archive.org/embed/vw-golf-iii-1992-1997-workshop-manual')
+    view = page.locator('#rcManualView')
+    check('01 muestra el manual directamente (sin pulsar)', view.is_visible() and view.locator('iframe.rc-viewer').get_attribute('src') == 'https://archive.org/embed/vw-golf-iii-1992-1997-workshop-manual', view.inner_html()[:300])
+    check('el manual mostrado se marca en la lista', page.locator('#rcManualResults details.rc-selected').count() == 1)
+    # 02 enlazado con 01: elegir Motor › Distribución › Correa
+    page.locator('#repairIndex summary', has_text='Motor').first.click()
+    page.locator('#repairIndex details details summary', has_text='Distribución').first.click()
+    page.locator('#repairIndex button', has_text='Correa').first.click()
+    help_ = page.locator('#rcRepairHelp')
+    expect(help_.locator('.rc-page-chip').first).to_be_visible(timeout=15000)
+    htext = help_.inner_text()
+    check('02 usa el vehículo y motor de 01', 'Volkswagen' in htext and 'Golf' in htext and '1.8L' in htext and 'Cilindrada' in htext, htext[:600])
+    check('02 busca la reparación en el manual de 01 (en inglés: timing belt)', 'timing belt' in state.get('inside', []) and '«timing belt» aparece en 2 páginas' in htext, (state.get('inside'), htext[:300]))
+    check('02 muestra el manual directamente en la página de la reparación', help_.locator('iframe.rc-viewer').get_attribute('src') == 'https://archive.org/embed/vw-golf-iii-1992-1997-workshop-manual#page/n117/mode/1up/search/timing%20belt')
+    help_.locator('.rc-page-chip', has_text='pág 119').click()
+    page.wait_for_timeout(300)
+    check('cambiar de página sin enlaces', '#page/n118/' in (help_.locator('iframe.rc-viewer').get_attribute('src') or ''))
+    page.locator('#rcManualResults details[data-rc-lending] > summary').click()
+    page.wait_for_timeout(300)
+    check('elegir otro manual de la lista lo muestra en el visor', 'Pedir prestado' in view.inner_text() and page.locator('#rcManualResults details[data-rc-lending]').evaluate('e=>e.classList.contains("rc-selected")&&!e.open'))
     check('resto de visores sin cargar hasta abrirlos', page.eval_on_selector_all('#rcManualResults details:not([open]) iframe.rc-viewer[src]', 'e=>e.length') == 0)
     wiki = frag.locator('details', has_text='timing belt replacement')
     check('página web suelta en «Extractos», con su texto completo', wiki.count() == 1 and wiki.locator('.rc-read').text_content().startswith('VW Golf III timing belt - removal'))

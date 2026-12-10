@@ -168,7 +168,7 @@ test('identidad y consultas RC DeepSearch', () => {
 });
 
 test('public/ sincronizado con la raíz (GitHub Pages y Worker sirven lo mismo)', () => {
-  for (const f of ['index.html', 'rc-catalog.js', 'rc-files.js', 'catalog/index.json']) {
+  for (const f of ['index.html', 'rc-catalog.js', 'rc-files.js', 'rc-repair.js', 'catalog/index.json']) {
     assert.ok(readFileSync(new URL(`../${f}`, import.meta.url)).equals(readFileSync(new URL(`../public/${f}`, import.meta.url))), f);
   }
 });

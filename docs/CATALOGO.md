@@ -155,6 +155,16 @@ Probado contra los servicios reales desde la web publicada el 10-12-2026 con sei
 
 Orden de las tarjetas: PDF de la generación → web libre de la generación. Las búsquedas en archive.org bajan de 18 a 12 consultas.
 
+**Manual visible directamente y 02 enlazado con 01 (V2.70).**
+- **Visor del manual en 01** (`#rcManualView`, bajo «Buscar manual de taller»). Al aparecer resultados se muestra solo el mejor manual que se puede ver aquí, en este orden: tus archivos, manuales completos libres, parciales, extractos y, si no hay otro, el manual en préstamo (con su explicación). Pulsar cualquier otra tarjeta lo cambia en el visor; las tarjetas ya no se despliegan.
+- **Búsqueda de 01 mejorada.** La primera consulta a archive.org pide manuales completos libres (excluye las colecciones de préstamo). El motor ya no es obligatorio para buscar.
+- **02 enlazado con 01** (`#rcRepairHelp`). Al elegir una reparación en el índice de 02 (o su operación):
+  1. Muestra el vehículo y los datos de motor de 01 que importan para esa reparación (código, distribución, válvulas… con su procedencia).
+  2. Si 01 aún no tiene manual, lanza la búsqueda.
+  3. Busca la reparación dentro del manual de 01 en español, inglés, alemán y francés (`rc-repair.js`, 330 reparaciones). En archive.org usa su texto indexado (`fulltext/inside.php`); en tus archivos y en PDF, el texto extraído.
+  4. Muestra **directamente la página** donde aparece y deja cambiar de página con botones, sin enlaces.
+- Si cambia la generación en 01, el manual y la ayuda de 02 se recalculan.
+
 **Manuales de reparación completos, interfaz limpia (V2.64).**
 - **Solo reparación.** Se descartan manuales de usuario o del propietario, de instalación de accesorios, de radio y navegación, catálogos, despieces, folletos y fichas técnicas. Los "owners workshop manual" de Haynes sí cuentan, porque son de taller.
 - **Completitud.** `RCCatalog.manualCompleteness` usa las páginas (metadato `imagecount` de archive.org o `numPages` de pdf.js) o, si no constan, el tamaño del PDF. Completo: ≥150 págs o ≥20 MB; parcial: 40–149 págs o 5–20 MB; por debajo, extracto. Cada tarjeta lo indica ("PDF · 640 págs · manual completo · archive.org").
@@ -177,10 +187,10 @@ Orden de las tarjetas: PDF de la generación → web libre de la generación. La
 ## 9. Pruebas
 
 ```bash
-npm install && npm test                      # 38 pruebas unitarias (jsdom para el lector de Wikipedia) con fixtures y resultados reales
+npm install && npm test                      # 48 pruebas unitarias (jsdom para el lector de Wikipedia) con fixtures y resultados reales
 node tests/search-regression.mjs             # regresión existente de RC DeepSearch
 python3 tests/e2e_selector.py /tmp/vmm       # selector: 38 comprobaciones en Chromium (requiere playwright)
-python3 tests/e2e_manual_search.py /tmp/vmm <pdfjs-dist>  # buscador: 26 comprobaciones (pdfjs-dist 3.11.174 opcional, para probar el visor)
+python3 tests/e2e_manual_search.py /tmp/vmm <pdfjs-dist>  # buscador y 02: 31 comprobaciones (pdfjs-dist 3.11.174 opcional, para probar el visor)
 ```
 
 Los fixtures de `tests/fixtures/` son extractos sin modificar del commit `ad1d976` (ODbL 1.0).
