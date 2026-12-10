@@ -1,0 +1,12 @@
+{
+  "name": "autoworkshoprc",
+  "private": true,
+  "description": "AutoWorkshopRC: documentación técnica para talleres",
+  "scripts": {
+    "sync": "node scripts/sync-public.mjs",
+    "test": "node scripts/sync-public.mjs --check && node --test tests/*.test.mjs && node tests/search-regression.mjs"
+  },
+  "devDependencies": {
+    "jsdom": "^24.1.3"
+  }
+}

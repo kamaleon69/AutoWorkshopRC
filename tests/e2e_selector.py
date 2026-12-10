@@ -48,6 +48,14 @@ def route(r):
         return r.fulfill(status=200, body=(DATA / m.group(1)).read_bytes(), headers={'content-type': 'text/plain', 'access-control-allow-origin': '*'})
     if m:
         return r.fulfill(status=503, body='down')
+    if url.startswith('https://de.wikipedia.org/w/api.php'):
+        cors = {'access-control-allow-origin': '*', 'content-type': 'application/json'}
+        if 'list=search' in url:
+            hit = [{'title': 'VW Golf III'}] if 'Golf' in url else []
+            return r.fulfill(status=200, body=json.dumps({'query': {'search': hit}}), headers=cors)
+        if 'action=parse' in url:
+            html = (ROOT / 'tests' / 'fixtures' / 'wikipedia-de-vw-golf-iii.html').read_text(encoding='utf8')
+            return r.fulfill(status=200, body=json.dumps({'parse': {'title': 'VW Golf III', 'text': {'*': html}}}), headers=cors)
     return r.abort()
 
 
@@ -113,6 +121,13 @@ with sync_playwright() as p:
     check('ficha: código no consta', re.search(r'Código de motor\s+no consta en la fuente', sheet) is not None)
     check('ficha: fuente y versión', 'autoevolution.com vía vehicle-makes-models' in sheet and 'versión ad1d976' in sheet)
     check('ficha: par máximo (no de apriete)', 'Par máximo del motor' in sheet and 'apriete' not in sheet)
+    expect(page.locator('#engineSpecs')).to_contain_text('según Wikipedia', timeout=15000)
+    sheet = page.locator('#engineSpecs').inner_text()
+    check('Wikipedia: código de motor según el año (1995 → 1Z)', re.search(r'Código de motor\s+1Z — según Wikipedia', sheet) is not None, sheet[:400])
+    check('Wikipedia: válvulas, distribución, alimentación, turbo, diámetro × carrera y compresión',
+          all(k in sheet for k in ('8 (2 por cilindro)', 'OHC, correa dentada', 'inyección directa', 'turbocompresor, intercooler', '79,5 mm × 95,5 mm', '19,5:1')), sheet)
+    check('Wikipedia: enlace y licencia', 'CC BY-SA 4.0' in sheet and page.locator('#engineSpecs a', has_text='Wikipedia').count() == 1)
+    check('Wikipedia: código usado por RC DeepSearch', page.evaluate("rcVehicleIdentity().engineCodes") == ['1Z'] and page.evaluate("rcVehicleIdentity().structured.engineCodeOrigin") == 'wikipedia')
     page.screenshot(path=str(SHOTS / 'movil-ficha.png'), full_page=False)
     page.locator('#engineSpecs').screenshot(path=str(SHOTS / 'ficha-motor.png'))
 
@@ -125,7 +140,7 @@ with sync_playwright() as p:
     ident = page.evaluate('rcVehicleIdentity()')
     s = ident['structured']
     check('identidad estructurada', s['brand'] == 'Volkswagen' and s['model'] == 'Golf' and s['year'] == 1995 and s['displacementCc'] == 1896 and s['powerKw'] == 66, json.dumps(s)[:300])
-    check('sin códigos deducidos de TDI', ident['engineCodes'] == [], str(ident['engineCodes']))
+    check('sin códigos deducidos de TDI', 'TDI' not in ident['engineCodes'] and ident['structured']['engineCodeOrigin'] in (None, 'wikipedia'), str(ident['engineCodes']))
     check('consultas en varios idiomas', {q['lang'] for q in ident['queries']} >= {'en', 'es', 'de', 'fr'})
     page.locator('.rc-code input').fill('1z')
     ident = page.evaluate('rcVehicleIdentity()')
@@ -198,6 +213,15 @@ with sync_playwright() as p:
     page.locator('#garageList article button').first.click()
     expect(page.locator('#engineSpecs')).to_contain_text('75 CV / 55 kW', timeout=20000)
     check('garaje restaura generación y motor', page.locator('#modelo input').input_value() == 'Golf · Golf 3 Doors (1991)')
+    # Generación fuera de las primeras sugerencias (Volkswagen tiene 284): antes se trataba como dato del usuario.
+    page.evaluate("localStorage.setItem('rcGarage.v1', JSON.stringify([{tipo:'Turismo',marca:'Volkswagen',modelo:'Golf GTI / GTD / GTE · Golf GTI / GTD / GTE (1992)',anio:'',motor:'2.0L · 1984 cm³ · 116 CV / 85 kW · gasolina',codigo:''}]))")
+    page.reload()
+    page.wait_for_timeout(600)
+    page.locator('#garage summary').click()
+    page.locator('#garageList article button').first.click()
+    expect(page.locator('#engineSpecs')).to_contain_text('116 CV / 85 kW', timeout=20000)
+    gsheet = page.locator('#engineSpecs').inner_text()
+    check('garaje: generación más allá de las 80 primeras', page.evaluate('!!rcCat.gen') and 'aportado por el usuario' not in gsheet, gsheet[:300])
 
     # 12. Tipo sin catálogo abierto
     page.select_option('#tipo', 'Motocicleta')
