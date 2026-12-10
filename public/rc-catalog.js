@@ -564,6 +564,9 @@
   const MARKETPLACE = /(^|\.)(todocoleccion\.net|ebay\.[a-z.]+|wallapop\.com|milanuncios\.com|amazon\.[a-z.]+|etsy\.com|mercadoli[bv]re\.[a-z.]+|subito\.it|leboncoin\.fr|kleinanzeigen\.de|olx\.[a-z.]+|allegro\.pl|catawiki\.[a-z]+)$/i;
   const MARKET_TEXT = /\b(compra ?venta|subasta|auction|for sale|en venta|zu verkaufen|a vendre)\b/i;
   const SHOP_TEXT = /add(ed)? to (your )?cart|in den warenkorb|warenkorb|a[nñ]adir al carrito|ajouter au panier|checkout|upgrade to download|free trial|buy now|comprar ahora|jetzt kaufen|versandkostenfrei|b[uü]cherversand|precio:|price:|\$\s?\d+[.,]\d{2}|\d+[.,]\d{2}\s?(€|eur)\b/i;
+  // Documentos que no son de reparación: manuales de usuario o del propietario, instalación de accesorios,
+  // radio y navegación, catálogos, folletos y fichas técnicas.
+  const NOT_REPAIR = /\b(owner'?s?|user'?s?|driver'?s?)\W+(manual|handbook|guide|information)|\bmanual (del|de) (propietario|usuario|instrucciones|uso)|libro de (instrucciones|a bordo)|betriebsanleitung|bedienungsanleitung|benutzerhandbuch|notice d.utilisation|manuel (du|de l.)\s?(propri[eé]taire|utilisat)|uso e manutenzione|libretto (uso|istruzioni)|quick (reference|start)|\b(radio|navigation|navi|infotainment|audio|stereo|multimedia)\b|installation (manual|guide|instructions)|manual de instalaci[oó]n|einbauanleitung|\b(brochure|folleto|prospekt|catalog(ue)?|cat[aá]logo|katalog|price ?list|tarifa|specifications?|ficha t[eé]cnica|datenblatt|tasaci[oó]n)\b|\bdespiece\b/i;
   const yearsIn = s => (String(s).match(/(?<!\d)(19[3-9]\d|20[0-4]\d)(?!\d)/g) || []).map(Number);
 
   /** Tokens del título y de la ruta de la URL (sin dominio ni parámetros). */
@@ -587,6 +590,7 @@
     try { host = new URL(url).hostname.replace(/^www\./, ''); } catch { host = ''; }
     const t = docTokens(title, url);
     if (MARKETPLACE.test(host) || MARKET_TEXT.test(title)) return {keep: false, reason: 'anuncio o subasta'};
+    if (NOT_REPAIR.test(title) || NOT_REPAIR.test(t.path)) return {keep: false, reason: 'no es manual de reparación (usuario, accesorios o catálogo)'};
 
     const model = norm(String(id.model || '').split('/')[0]);
     if (model) {
@@ -663,6 +667,24 @@
     return out.join('\n');
   }
 
+  /**
+   * ¿Manual completo o extracto? Por páginas (metadato imagecount de archive.org o
+   * numPages de pdf.js); si no constan, por el tamaño total de los PDF.
+   *   completo ≥ 150 págs (o ≥ 20 MB) · parcial 40–149 (o 5–20 MB) · extracto por debajo.
+   */
+  function manualCompleteness({pages = 0, megabytes = 0} = {}) {
+    const n = Number(pages) || 0, mb = Number(megabytes) || 0;
+    const level = n ? (n >= 150 ? 'completo' : n >= 40 ? 'parcial' : 'extracto')
+      : mb ? (mb >= 20 ? 'completo' : mb >= 5 ? 'parcial' : 'extracto') : 'desconocido';
+    return {level, pages: n || null, megabytes: mb || null};
+  }
+
+  /** Orden de la lista: completos libres, parciales libres, completos en préstamo; más páginas primero. */
+  function manualRank(level, {pages = 0, lending = false} = {}) {
+    const tier = lending ? 2 : level === 'completo' ? 0 : level === 'parcial' || level === 'desconocido' ? 1 : 3;
+    return tier + (1 - Math.min(Number(pages) || 0, 2000) / 2000) * 0.9;
+  }
+
   /** Nombres con que suele aparecer la marca en documentos ("VW" por Volkswagen). */
   function brandNames(brand) {
     const bk = brandKey(brand);
@@ -708,6 +730,6 @@
     cylindersText, displacementCc, engineCode, valves, provenance, shortEngineName, buildMakeIndex,
     yearsText, generationCoversYear, searchGenerations, yearOptions, engineSummary, engineOptions,
     engineSheet, vehicleIdentity, deepSearchQueries, documentMatch, manualEngine,
-    classifyDocument, documentKey, cleanExcerpt, isOwnModelDocument, readableText, brandNames,
+    classifyDocument, documentKey, cleanExcerpt, isOwnModelDocument, readableText, brandNames, manualCompleteness, manualRank,
   };
 });
