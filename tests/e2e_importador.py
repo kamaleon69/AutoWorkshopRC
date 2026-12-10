@@ -152,6 +152,17 @@ with sync_playwright() as p:
     page.wait_for_function(f'rcFiles.items.length > {n0} && !rcFiles.busy', timeout=60000)
     names = page.evaluate("rcFiles.items.slice(%d).map(i=>i.path+'|'+i.text.slice(0,40))" % n0)
     check('7z descomprimido con libarchive (RAR/7z)', any('esquemas.7z/esquemas/stromlaufplan_golf3.txt' in n and 'Stromlaufplan' in n for n in names), names)
+
+    # Archivo y PDF protegidos con contraseña: la web la pide (window.rcAskPasswordHook) y abre.
+    page.evaluate("window.rcAskPasswordHook=async(name)=>/7z|rar|zip/i.test(name)?'golf123':'clave9'")
+    n1 = page.evaluate('rcFiles.items.length')
+    page.set_input_files('#rcFilesInput', [str(FX / 'protegido.7z'), str(FX / 'protegido.pdf')])
+    page.wait_for_function(f'rcFiles.items.length > {n1} && !rcFiles.busy', timeout=60000)
+    got = page.evaluate("rcFiles.items.slice(%d).map(i=>i.path+'|'+i.text.slice(0,50))" % n1)
+    check('PDF con contraseña: abierto con la clave', any('protegido.pdf' in g and 'Kupplung' in g for g in got), got)
+    pstatus = st.inner_text()
+    check('archivo con contraseña: avisado con claridad', 'contraseña' in pstatus and '.7z' in pstatus, pstatus)
+
     page.locator('#rcFiles').screenshot(path=str(ROOT / 'tests' / 'screenshots' / 'importador.png'))
     check('sin errores de JavaScript', not errors, '; '.join(errors))
     browser.close()

@@ -58,6 +58,8 @@ _k = os.urandom(32)
 _key = bytes(a ^ b for a, b in zip(_k[:16], _k[16:]))
 MEGA_ENC = Cipher(algorithms.AES(_key), modes.CTR(_k[16:24] + bytes(8))).encryptor().update(MEGA_PDF)
 MEGA_URL = 'https://mega.nz/file/AbCd1234#' + base64.urlsafe_b64encode(_k).decode().rstrip('=')
+MEGA_FOLDER = json.loads((Path(__file__).resolve().parent / 'fixtures' / 'mega' / 'folder.json').read_text())
+MEGA_FOLDER_URL = 'https://mega.nz/folder/FOLDERID#' + MEGA_FOLDER['folder_key_b64']
 # MediaFire (vía el Worker): ZIP con un PDF de esquemas.
 _zb = io.BytesIO()
 with zipfile.ZipFile(_zb, 'w') as _z:
@@ -95,7 +97,7 @@ WEB = [  # (título, url, contenido bruto) — reales salvo el cuerpo, abreviado
      'Manual de taller del Golf II 1983-1991. Desmontaje y montaje.\n[Descargar](https://drive.google.com/file/d/9ZyXwVuTsRqPoNmLkJiH/view)'),
     ('Descargas manual taller VW Golf III 1991-1997', 'https://foro-golf3.wordpress.com/descargas-taller',
      'Manual de taller del Golf III (1991-1997) compartido por los socios del foro. Desmontaje y montaje, pares de apriete.\n'
-     f'[Mega]({MEGA_URL})\n[MediaFire](https://www.mediafire.com/file/abc123xyz/golf3.zip/file)'),
+     f'[Mega]({MEGA_URL})\n[MediaFire](https://www.mediafire.com/file/abc123xyz/golf3.zip/file)\n[Carpeta Mega]({MEGA_FOLDER_URL})\n[PDF caido](https://caido.example.org/golf3-manual.pdf)'),
     ('VW Golf III 1991-1997 Reparaturleitfaden Zahnriemen (PDF)', 'https://docs.example.org/golf3-zahnriemen.pdf',
      'VW Golf III Reparaturleitfaden Zahnriemen Ausbau Einbau Anzugsdrehmoment 1993'),
 ]
@@ -143,16 +145,35 @@ def route(r):
     if url == 'https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js' and PDFJS:
         return r.fulfill(status=200, body=(PDFJS.parent / 'jszip' / 'dist' / 'jszip.min.js').read_bytes(), headers={'content-type': 'text/javascript', 'access-control-allow-origin': '*'})
     if url.startswith('https://g.api.mega.co.nz/cs'):
-        state['mega_api'] = r.request.post_data
+        state.setdefault('mega_api', []).append(r.request.post_data)
+        body = json.loads(r.request.post_data)[0]
+        if body.get('a') == 'f':
+            return r.fulfill(status=200, body=json.dumps([MEGA_FOLDER['listing']]), headers=cors)
+        if body.get('a') == 'g' and body.get('n') in MEGA_FOLDER['content']:
+            return r.fulfill(status=200, body=json.dumps([{'s': 999, 'g': 'https://gfs270n100.userstorage.mega.co.nz/fol/' + body['n']}]), headers=cors)
         return r.fulfill(status=200, body=json.dumps([{'s': len(MEGA_ENC), 'g': 'https://gfs270n100.userstorage.mega.co.nz/dl/xyz', 'at': 'x'}]), headers=cors)
+    if url.startswith('https://gfs270n100.userstorage.mega.co.nz/fol/'):
+        h = url.rsplit('/', 1)[1]
+        return r.fulfill(status=200, body=bytes(base64.b64decode(MEGA_FOLDER['content'][h])), headers={'access-control-allow-origin': '*', 'content-type': 'application/octet-stream'})
     if url.startswith('https://gfs270n100.userstorage.mega.co.nz/dl/'):
         return r.fulfill(status=200, body=MEGA_ENC, headers={'access-control-allow-origin': '*', 'content-type': 'application/octet-stream'})
+    if url.startswith('https://archive.org/wayback/available'):
+        q = parse_qs(urlparse(url).query)['url'][0]
+        if 'caido.example.org' in q:
+            return r.fulfill(status=200, body=json.dumps({'archived_snapshots': {'closest': {'available': True, 'url': 'http://web.archive.org/web/2020id_/https://caido.example.org/golf3-manual.pdf'}}}), headers=cors)
+        return r.fulfill(status=200, body=json.dumps({'archived_snapshots': {}}), headers=cors)
     if url.startswith('https://autoworkshoprc.rogercespe69.workers.dev/api/file'):
         target = parse_qs(urlparse(url).query)['url'][0]
         state.setdefault('proxy', []).append(target)
+        if 'web.archive.org' in target and 'caido.example.org' in target:
+            return r.fulfill(status=200, body=PDF, headers={'access-control-allow-origin': '*', 'access-control-expose-headers': 'X-RC-Filename', 'x-rc-filename': 'golf3-manual.pdf', 'content-type': 'application/octet-stream'})
+        if 'caido.example.org' in target:
+            return r.fulfill(status=404, body='{"error":"not found"}', headers=cors)
         if 'mediafire.com' in target:
             return r.fulfill(status=200, body=MF_ZIP, headers={'access-control-allow-origin': '*', 'access-control-expose-headers': 'X-RC-Filename, Content-Length', 'x-rc-filename': 'golf3.zip', 'content-type': 'application/octet-stream'})
         return r.fulfill(status=404, body='{"error":"not found"}', headers=cors)
+    if url == 'https://caido.example.org/golf3-manual.pdf':
+        return r.fulfill(status=404, body='')
     if url == 'https://docs.example.org/golf3-zahnriemen.pdf':
         return r.fulfill(status=200, body=PDF, headers={'access-control-allow-origin': '*', 'content-type': 'application/pdf'})
     if url.startswith('https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/') and PDFJS:
@@ -234,11 +255,16 @@ with sync_playwright() as p:
     page.evaluate("rcCat.manualPinned=false;rcPickBest()")
     page.wait_for_function("[...document.querySelectorAll('#rcManualResults details')].filter(d=>/descargado de/.test(d.textContent)).length>=2", timeout=60000)
     dl = page.eval_on_selector_all('#rcManualResults details', "els=>els.filter(d=>/descargado de/.test(d.textContent)).map(d=>d.querySelector('summary').textContent)")
-    check('Mega: descargado, descifrado y mostrado', any('MEGA' in t for t in dl) and 'AbCd1234' in (state.get('mega_api') or ''), dl)
+    check('Mega: descargado, descifrado y mostrado', any('MEGA' in t for t in dl), dl)
     check('MediaFire: descargado por el Worker, ZIP descomprimido', any('MediaFire' in t for t in dl) and any('mediafire' in x for x in state.get('proxy', [])), (dl, state.get('proxy')))
     names = page.evaluate("rcFiles.items.filter(i=>i.origin).map(i=>i.name+'|'+(i.numPages||0))")
     check('los descargados pasan por RC Files (PDF leído)', any(n.startswith('Stromlaufplan Golf III.pdf|3') for n in names) and any(n.endswith('.pdf|12') for n in names), names)
     check('los descargados no salen como «Tus archivos»', page.locator('#rcManualResults summary', has_text='Tus archivos').count() == 0)
+    page.wait_for_function("!rcFiles.busy && rcFiles.items.filter(i=>i.origin).map(i=>i.name).includes('golf3_frenos.pdf') && rcFiles.items.filter(i=>i.origin).map(i=>i.name).includes('golf3-manual.pdf')", timeout=90000)
+    fnames = page.evaluate("rcFiles.items.filter(i=>i.origin).map(i=>i.name)")
+    check('MEGA (archivo suelto): se pidió el archivo correcto', any('AbCd1234' in c for c in state.get('mega_api', [])), state.get('mega_api'))
+    check('carpeta de MEGA: los dos PDF descargados y descifrados', 'golf3_motor.pdf' in fnames and 'golf3_frenos.pdf' in fnames, fnames)
+    check('enlace caido: recuperado de Wayback Machine', 'golf3-manual.pdf' in fnames and any('web.archive.org' in x and 'caido.example.org' in x for x in state.get('proxy', [])), (fnames, state.get('proxy')))
     n = page.evaluate("(async()=>{const c=[...document.querySelectorAll('#rcManualResults details[data-rc-unofficial]')].find(d=>d.querySelector('iframe[data-rc-download]'));const src=rcCardSource(c);const h=await rcFindInSource(src,[{lang:'en',term:'timing belt',level:'componente'}]);return [src.download,h.length]})()")
     check('02 con un Drive: intenta descargarlo para buscar dentro', n[0] and 'drive.google.com' in n[0] and n[0] in state.get('proxy', []), (n, state.get('proxy')))
     check('blog de otra generación (Golf II) fuera', not any('9ZyXwVuTsRqPoNmLkJiH' in x for x in srcs))

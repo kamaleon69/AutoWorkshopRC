@@ -11,7 +11,8 @@ Desplegable «RC Files · Archivos del vehículo», debajo del garaje. Todo se p
 | Word `.docx` | mammoth 1.8.0 (solo texto) |
 | Texto, HTML, CSV, JSON | Lectura directa |
 | Fotos (JPG, PNG, WebP, GIF, BMP, TIFF) | OCR opcional con Tesseract.js 5.1.1 (español, inglés y alemán) |
-| RAR (v4 y v5), 7z, tar | Se descomprimen en el navegador con libarchive.js 2.0.2 (WebAssembly, licencia BSD/MIT, copia en `vendor/libarchive/`, se carga solo al necesitarla). Si están dañados o tienen contraseña, se avisa |
+| RAR (v4 y v5), 7z, tar | Se descomprimen en el navegador con libarchive.js 2.0.2 (WebAssembly, licencia BSD/MIT, copia en `vendor/libarchive/`, se carga solo al necesitarla). Si están dañados se avisa. **Con contraseña:** ese motor no descifra el contenido, así que se avisa y se pide abrirlo y subir el contenido |
+| PDF con contraseña | Se pide la contraseña y se abre con ella (pdf.js) |
 | .doc, .xls, HEIC… | **No admitidos**: se avisa y se pide convertirlos (p. ej. a PDF) |
 
 ## Qué hace
@@ -55,3 +56,12 @@ El buscador de 01 también descarga los documentos enlazados en blogs y foros qu
 - Si el Worker no está disponible, el documento se omite y se explica en «Detalles de la búsqueda».
 - Los archivos descargados aparecen en la lista de RC Files con su origen. En 01 salen como «No oficial · descargado de …», no como «Tus archivos». 02 busca dentro de ellos igual que en los tuyos.
 - Como máximo se descargan 3 documentos por búsqueda. Si 01 muestra un Google Drive incrustado, 02 lo descarga al buscar una reparación para poder mirar dentro.
+
+## Enlaces difíciles (V2.74)
+
+- **Carpetas de MEGA** (`mega.nz/folder/…#clave`): se listan y se descarga cada archivo. El cifrado de MEGA se resuelve en el navegador con `vendor/rc-crypto.js` (AES-128 ECB/CBC, comprobado contra Node; la clave sale del propio enlace y no se envía a ningún sitio).
+- **Enlaces caídos:** si un documento no responde, se busca una copia en Wayback Machine (archive.org) y se descarga desde ahí.
+- **Descargas que piden iniciar sesión:** no se intenta burlar el acceso. Se avisa y se ofrece el enlace para que lo abras tú, donde ya tienes la sesión iniciada.
+- **PDF con contraseña:** la web la pide y abre el PDF con ella.
+- **Archivos comprimidos con contraseña:** el motor incluido no descifra su contenido; se avisa.
+- Sin límite práctico de número de descargas (hasta 24 por búsqueda) ni de datos; cada archivo hasta 500 MB.
