@@ -265,6 +265,12 @@ with sync_playwright() as p:
     check('MEGA (archivo suelto): se pidió el archivo correcto', any('AbCd1234' in c for c in state.get('mega_api', [])), state.get('mega_api'))
     check('carpeta de MEGA: los dos PDF descargados y descifrados', 'golf3_motor.pdf' in fnames and 'golf3_frenos.pdf' in fnames, fnames)
     check('enlace caido: recuperado de Wayback Machine', 'golf3-manual.pdf' in fnames and any('web.archive.org' in x and 'caido.example.org' in x for x in state.get('proxy', [])), (fnames, state.get('proxy')))
+    # Caché: una segunda importación del mismo MediaFire no vuelve a pedir al Worker.
+    before_proxy = len([x for x in state.get('proxy', []) if 'mediafire' in x])
+    cached = page.evaluate("(async()=>{const u='https://www.mediafire.com/file/abc123xyz/golf3.zip/file';const c=await rcDocCache.get(u);const added=await rcImportRemote(u,'golf3');return {cachedLen:(c||[]).length, addedLen:added.length}})()")
+    after_proxy = len([x for x in state.get('proxy', []) if 'mediafire' in x])
+    check('caché: el documento descargado queda en IndexedDB', cached['cachedLen'] >= 1, cached)
+    check('caché: reimportar no vuelve a descargar (Worker no llamado)', after_proxy == before_proxy, (before_proxy, after_proxy))
     n = page.evaluate("(async()=>{const c=[...document.querySelectorAll('#rcManualResults details[data-rc-unofficial]')].find(d=>d.querySelector('iframe[data-rc-download]'));const src=rcCardSource(c);const h=await rcFindInSource(src,[{lang:'en',term:'timing belt',level:'componente'}]);return [src.download,h.length]})()")
     check('02 con un Drive: intenta descargarlo para buscar dentro', n[0] and 'drive.google.com' in n[0] and n[0] in state.get('proxy', []), (n, state.get('proxy')))
     check('blog de otra generación (Golf II) fuera', not any('9ZyXwVuTsRqPoNmLkJiH' in x for x in srcs))
