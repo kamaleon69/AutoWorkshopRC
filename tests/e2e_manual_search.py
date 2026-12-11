@@ -253,7 +253,7 @@ with sync_playwright() as p:
     page.wait_for_timeout(300)
     check('pulsar un «No oficial» lo muestra en el visor de 01', page.locator('#rcManualView iframe.rc-viewer').get_attribute('src') in srcs and 'no oficial' in page.locator('#rcManualView').inner_text().lower(), page.locator('#rcManualView').inner_text()[:200])
     page.evaluate("rcCat.manualPinned=false;rcPickBest()")
-    page.wait_for_function("[...document.querySelectorAll('#rcManualResults details')].filter(d=>/descargado de/.test(d.textContent)).length>=2", timeout=60000)
+    page.wait_for_function("!rcFiles.busy && ['mega-AbCd1234.pdf','Stromlaufplan Golf III.pdf','golf3_frenos.pdf','golf3-manual.pdf'].every(n=>rcFiles.items.some(i=>i.name===n))", timeout=90000)
     dl = page.eval_on_selector_all('#rcManualResults details', "els=>els.filter(d=>/descargado de/.test(d.textContent)).map(d=>d.querySelector('summary').textContent)")
     check('Mega: descargado, descifrado y mostrado', any('MEGA' in t for t in dl), dl)
     check('MediaFire: descargado por el Worker, ZIP descomprimido', any('MediaFire' in t for t in dl) and any('mediafire' in x for x in state.get('proxy', [])), (dl, state.get('proxy')))

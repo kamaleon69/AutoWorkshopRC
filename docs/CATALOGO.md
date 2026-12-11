@@ -155,6 +155,11 @@ Probado contra los servicios reales desde la web publicada el 10-12-2026 con sei
 
 Orden de las tarjetas: PDF de la generación → web libre de la generación. Las búsquedas en archive.org bajan de 18 a 12 consultas.
 
+**Más hosters y descargas en paralelo (V2.78).**
+- **Gofile** añadido al Worker (cuenta de invitado + enlace directo). Hosters: Google Drive/Docs, Scribd, Yumpu, Issuu, MEGA (archivos y carpetas), MediaFire, Dropbox, Pixeldrain, Gofile y PDF/ZIP/RAR/7z sueltos.
+- **1fichier** no se automatiza: su descarga gratuita exige espera y CAPTCHA, y no se usa cuenta de pago; se ofrece abrirlo en tu navegador.
+- **Descargas en paralelo** (hasta 4 a la vez) en lugar de una tras otra, con la caché de IndexedDB evitando repetir las ya bajadas.
+
 **Más hosters y archivos cifrados (V2.75).**
 - **ZIP, RAR y 7z con contraseña:** se abren en el navegador con 7z-wasm (7-Zip en WebAssembly). La web pide la contraseña y reintenta.
 - **Worker `/api/file`:** nuevo hoster Pixeldrain; si un enlace devuelve una página en vez del archivo, rastrea su botón de descarga y lo sigue (un salto, revalidando que sea público); y usa r.jina.ai como respaldo para leer páginas que bloquean el acceso directo.

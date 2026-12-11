@@ -64,4 +64,4 @@ El buscador de 01 también descarga los documentos enlazados en blogs y foros qu
 - **Descargas que piden iniciar sesión:** no se intenta burlar el acceso. Se avisa y se ofrece el enlace para que lo abras tú, donde ya tienes la sesión iniciada.
 - **PDF con contraseña:** la web la pide y abre el PDF con ella.
 - **Archivos comprimidos con contraseña (ZIP, RAR, 7z):** la web pide la contraseña y los abre con 7z-wasm.
-- Sin límite práctico de número de descargas (hasta 24 por búsqueda) ni de datos; cada archivo hasta 500 MB.
+- Sin límite práctico de número de descargas (hasta 24 por búsqueda, 4 en paralelo) ni de datos; cada archivo hasta 500 MB. Lo ya descargado se cachea en IndexedDB y no se vuelve a bajar.
