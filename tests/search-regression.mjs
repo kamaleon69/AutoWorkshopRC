@@ -22,5 +22,6 @@ assert.deepEqual(links.sort(),['https://blog.example.com/wp-content/uploads/golf
 assert.equal(f.rcDownloadable('https://mega.nz/#!AbCd1234!'+'k'.repeat(43)).kind,'mega');
 assert.equal(f.rcDownloadable('https://www.dropbox.com/scl/fi/abc/manual.pdf?dl=0').kind,'dropbox');
 assert.equal(f.rcDownloadable('https://pixeldrain.com/u/Ab12Cd34').kind,'pixeldrain');
+assert.equal(f.rcDownloadable('https://gofile.io/d/ABC123').kind,'gofile');
 assert.equal(f.rcDownloadable('https://example.com/page'),null);
 console.log('Search regressions passed');

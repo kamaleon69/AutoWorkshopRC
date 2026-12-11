@@ -90,3 +90,22 @@ test('página sin enlace de descarga real → 422 (no es un archivo)', async () 
   const r = await worker.fetch(req('https://blog.example.org/manual.pdf'), env);
   assert.equal(r.status, 422);
 });
+
+test('gofile.io: cuenta de invitado, listado y descarga directa con cookie', async () => {
+  calls.length = 0;
+  const headersSeen = [];
+  globalThis.fetch = async (u, opts = {}) => {
+    const url = String(u instanceof Request ? u.url : u);
+    calls.push(url); headersSeen.push([url, opts.method || 'GET', (opts.headers && (opts.headers.Cookie || opts.headers.Authorization)) || '']);
+    if (/api\.gofile\.io\/accounts/.test(url)) return new Response(JSON.stringify({data: {token: 'TKN'}}), {});
+    if (/gofile\.io\/dist\/js\/global\.js/.test(url)) return new Response('var x; appdata.wt = "WT123"; more', {});
+    if (/api\.gofile\.io\/contents\/ABC123/.test(url)) return new Response(JSON.stringify({data: {children: {k1: {type: 'file', link: 'https://store1.gofile.io/download/abc/golf.pdf'}}}}), {});
+    const r = new Response('%PDF x', {headers: {'content-type': 'application/pdf', 'content-disposition': 'attachment; filename="golf.pdf"'}});
+    Object.defineProperty(r, 'url', {value: url}); return r;
+  };
+  const r = await worker.fetch(req('https://gofile.io/d/ABC123'), env);
+  assert.equal(r.status, 200);
+  assert.ok(calls.some(c => c === 'https://api.gofile.io/contents/ABC123?wt=WT123'), 'usa el wt extraído');
+  const dl = headersSeen.find(h => h[0] === 'https://store1.gofile.io/download/abc/golf.pdf');
+  assert.ok(dl && /accountToken=TKN/.test(dl[2]), 'descarga con la cookie de la cuenta');
+});
