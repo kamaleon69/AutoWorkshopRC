@@ -163,6 +163,11 @@ with sync_playwright() as p:
     page.wait_for_function(f"rcFiles.items.some(i=>/protegido\\.7z\\//.test(i.path))", timeout=60000)
     got2 = page.evaluate("rcFiles.items.map(i=>i.path+'|'+i.text.slice(0,40))")
     check('7z con contraseña: abierto con 7z-wasm', any('protegido.7z/taller/golf3.txt' in g and 'Zahnriemen' in g for g in got2), [g for g in got2 if 'protegido.7z' in g])
+    n3 = page.evaluate('rcFiles.items.length')
+    page.set_input_files('#rcFilesInput', [str(FX / 'protegido_mhe.7z')])
+    page.wait_for_function(f"rcFiles.items.length > {n3} && !rcFiles.busy", timeout=60000)
+    got3 = page.evaluate("rcFiles.items.map(i=>i.path+'|'+i.text.slice(0,40))")
+    check('7z con cabecera cifrada: abierto con la clave', any('protegido_mhe.7z/taller/frenos.txt' in g and 'Bremsen' in g for g in got3), [g for g in got3 if 'mhe' in g])
 
     page.locator('#rcFiles').screenshot(path=str(ROOT / 'tests' / 'screenshots' / 'importador.png'))
     check('sin errores de JavaScript', not errors, '; '.join(errors))
