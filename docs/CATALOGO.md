@@ -155,6 +155,10 @@ Probado contra los servicios reales desde la web publicada el 10-12-2026 con sei
 
 Orden de las tarjetas: PDF de la generación → web libre de la generación. Las búsquedas en archive.org bajan de 18 a 12 consultas.
 
+**Carpetas MEGA anidadas y relevancia en 02 (V2.79–V2.80).**
+- **Carpetas de MEGA con subcarpetas:** se recorren recursivamente y cada archivo lleva su subcarpeta en el nombre (p. ej. «Motor - correa.pdf»). Descarga en paralelo.
+- **02 más preciso:** la búsqueda dentro del manual de archive.org (texto por palabras) exige ahora todas las palabras significativas del término o la frase exacta (`rcRelevance`), así «filtro de aceite» ya no casa páginas que solo dicen «filtro». Las páginas se ordenan por relevancia y se deduplican.
+
 **Más hosters y descargas en paralelo (V2.78).**
 - **Gofile** añadido al Worker (cuenta de invitado + enlace directo). Hosters: Google Drive/Docs, Scribd, Yumpu, Issuu, MEGA (archivos y carpetas), MediaFire, Dropbox, Pixeldrain, Gofile y PDF/ZIP/RAR/7z sueltos.
 - **1fichier** no se automatiza: su descarga gratuita exige espera y CAPTCHA, y no se usa cuenta de pago; se ofrece abrirlo en tu navegador.

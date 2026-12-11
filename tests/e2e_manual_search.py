@@ -201,7 +201,8 @@ def route(r):
         from urllib.parse import parse_qs as pq
         qs = pq(urlparse(url).query)
         state.setdefault('inside', []).append(qs['q'][0])
-        found = {'timing belt': [(118, 'Timing belt - removal, inspection and refitting'), (119, 'Refit the timing belt')], 'Zahnriemen': []}
+        found = {'timing belt': [(118, 'Timing belt - removal, inspection and refitting'), (119, 'Refit the timing belt')], 'Zahnriemen': [],
+                 'filtro de aceite': [(50, 'Cambio del filtro de aceite y del aceite del motor'), (90, 'Filtro de aire: sustitucion del elemento')]}
         m = [{'text': t, 'par': [{'page': pg}]} for pg, t in found.get(qs['q'][0], [])]
         return r.fulfill(status=200, body=json.dumps({'matches': m}), headers=cors)
     return r.abort()
@@ -253,7 +254,8 @@ with sync_playwright() as p:
     page.wait_for_timeout(300)
     check('pulsar un «No oficial» lo muestra en el visor de 01', page.locator('#rcManualView iframe.rc-viewer').get_attribute('src') in srcs and 'no oficial' in page.locator('#rcManualView').inner_text().lower(), page.locator('#rcManualView').inner_text()[:200])
     page.evaluate("rcCat.manualPinned=false;rcPickBest()")
-    page.wait_for_function("!rcFiles.busy && ['mega-AbCd1234.pdf','Stromlaufplan Golf III.pdf','golf3_frenos.pdf','golf3-manual.pdf'].every(n=>rcFiles.items.some(i=>i.name===n))", timeout=90000)
+    page.wait_for_function("!rcFiles.busy && ['mega-AbCd1234.pdf','Stromlaufplan Golf III.pdf','golf3_frenos.pdf','golf3-manual.pdf'].every(n=>rcFiles.items.some(i=>i.name===n)) && rcFiles.items.some(i=>/Motor.*correa\\.pdf/.test(i.name))", timeout=90000)
+    check('carpeta MEGA anidada: el archivo lleva su subcarpeta en el nombre', page.evaluate("rcFiles.items.some(i=>/Motor/.test(i.name)&&/correa\\.pdf$/.test(i.name))"), page.evaluate("rcFiles.items.filter(i=>/correa/.test(i.name)).map(i=>i.name)"))
     dl = page.eval_on_selector_all('#rcManualResults details', "els=>els.filter(d=>/descargado de/.test(d.textContent)).map(d=>d.querySelector('summary').textContent)")
     check('Mega: descargado, descifrado y mostrado', any('MEGA' in t for t in dl), dl)
     check('MediaFire: descargado por el Worker, ZIP descomprimido', any('MediaFire' in t for t in dl) and any('mediafire' in x for x in state.get('proxy', [])), (dl, state.get('proxy')))
@@ -295,6 +297,13 @@ with sync_playwright() as p:
     help_.locator('.rc-page-chip', has_text='pág 119').click()
     page.wait_for_timeout(300)
     check('cambiar de página sin enlaces', '#page/n118/' in (help_.locator('iframe.rc-viewer').get_attribute('src') or ''))
+    rel = page.evaluate("""async()=>{
+      const card=[...document.querySelectorAll('#rcManualResults details')].find(d=>/Workshop Manual/.test(d.textContent)&&!d.dataset.rcUnofficial&&!d.dataset.rcLending);
+      const src=rcCardSource(card);
+      const h=await rcFindInSource(src,[{lang:'es',term:'filtro de aceite',level:'componente'}]);
+      return h.map(x=>x.page);
+    }""")
+    check('02: la relevancia descarta el match flojo (solo «filtro»)', rel == [50], rel)
     page.locator('#rcManualResults details[data-rc-lending] > summary').click()
     page.wait_for_timeout(300)
     check('elegir otro manual de la lista lo muestra en el visor', 'Pedir prestado' in view.inner_text() and page.locator('#rcManualResults details[data-rc-lending]').evaluate('e=>e.classList.contains("rc-selected")&&!e.open'))

@@ -4,8 +4,8 @@ const html=readFileSync(new URL('../index.html',import.meta.url),'utf8');
 assert.equal(html,readFileSync(new URL('../public/index.html',import.meta.url),'utf8'));
 new Function(html.match(/<script>([\s\S]*?)<\/script>/)[1]);
 const section=(a,b)=>html.slice(html.indexOf(a),html.indexOf(b,html.indexOf(a)));
-const core=section('function modelKey(','function pickerKey(')+section('function rcDocNorm(','async function rcFetchRetry')+section('function rcWorkshopDocument(','function rcPublicURL')+section('function rcPublicURL','async function rcReadPublicPdf')+section('function rcDownloadable(','async function rcReadCapped(')+section('function rcEmbedFor(','function rcUserDocOk(');
-const f=new Function('const localGenerationYears={};'+core+';return {rcStrictMatch,rcWorkshopDocument,rcPublicURL,rcWebLinks,rcDownloadable};')();
+const core=section('function modelKey(','function pickerKey(')+section('function rcDocNorm(','async function rcFetchRetry')+section('function rcWorkshopDocument(','function rcPublicURL')+section('function rcPublicURL','async function rcReadPublicPdf')+section('function rcDownloadable(','async function rcReadCapped(')+section('function rcEmbedFor(','function rcUserDocOk(')+section('function rcNorm(','async function rcFindInSource(');
+const f=new Function('const localGenerationYears={};'+core+';return {rcStrictMatch,rcWorkshopDocument,rcPublicURL,rcWebLinks,rcDownloadable,rcRelevance,rcTermWords};')();
 const match=(s,terms=['1Z'])=>f.rcStrictMatch(s,'Volkswagen','Golf','Golf III','1996',{yearStart:1991,yearEnd:1997},{engineTerms:terms});
 assert.equal(match('Volkswagen Golf III workshop manual 1996'),true);
 assert.equal(match('Volkswagen Golf VII 2016 workshop manual',['TDI']),false);
@@ -24,4 +24,12 @@ assert.equal(f.rcDownloadable('https://www.dropbox.com/scl/fi/abc/manual.pdf?dl=
 assert.equal(f.rcDownloadable('https://pixeldrain.com/u/Ab12Cd34').kind,'pixeldrain');
 assert.equal(f.rcDownloadable('https://gofile.io/d/ABC123').kind,'gofile');
 assert.equal(f.rcDownloadable('https://example.com/page'),null);
+// Relevancia: exige todas las palabras significativas (o la frase).
+assert.equal(f.rcRelevance('Cambio del filtro de aceite y del aceite motor','filtro de aceite').ok,true);
+assert.equal(f.rcRelevance('Filtro de aire: sustitucion del elemento','filtro de aceite').ok,false);
+assert.equal(f.rcRelevance('Pastillas de freno delanteras','pastillas').ok,true);
+assert.equal(f.rcRelevance('Sustitucion de la correa de distribucion','correa de distribución').ok,true);
+assert.equal(f.rcRelevance('Tension de la correa del alternador','correa de distribución').ok,false);
+assert.ok(f.rcRelevance('filtro de aceite','filtro de aceite').score > f.rcRelevance('menciona filtro y luego aceite en la frase','filtro de aceite').score);
+assert.deepEqual(f.rcTermWords('correa de distribución'),['correa','distribucion']);
 console.log('Search regressions passed');
